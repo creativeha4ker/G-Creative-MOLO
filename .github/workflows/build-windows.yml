@@ -28,6 +28,15 @@ jobs:
             Set-Content -Path $cmake -Value $text -Encoding utf8
           }
 
+          # Use explicit JUCE module headers; this project does not rely on JuceHeader.h.
+          $processorHeader = "GC_MOLO_S_VST3/Source/PluginProcessor.h"
+          $editorHeader = "GC_MOLO_S_VST3/Source/PluginEditor.h"
+          foreach ($header in @($processorHeader, $editorHeader)) {
+            $source = Get-Content $header -Raw
+            $source = $source.Replace('#include <JuceHeader.h>', "#include <juce_audio_utils/juce_audio_utils.h>`n#include <juce_dsp/juce_dsp.h>")
+            Set-Content -Path $header -Value $source -Encoding utf8
+          }
+
           # Correct JUCE's generated artifact directory in the Inno Setup recipe.
           $iss = "GC_MOLO_S_VST3/installer/GCreativeMoloS.iss"
           $installer = Get-Content $iss -Raw
