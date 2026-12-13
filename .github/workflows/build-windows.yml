@@ -43,6 +43,22 @@ jobs:
           $installer = $installer.Replace('GC..._artefacts', 'GCreativeMoloS_artefacts')
           Set-Content -Path $iss -Value $installer -Encoding utf8
 
+      - name: Convert instrument artwork to a real PNG
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade Pillow
+          @'
+          from PIL import Image
+          from pathlib import Path
+          p = Path("GC_MOLO_S_VST3/Resources/MoloInstrument.png")
+          with Image.open(p) as im:
+              im.convert("RGBA").save(p, format="PNG")
+          with Image.open(p) as check:
+              if check.format != "PNG":
+                  raise RuntimeError("Instrument artwork conversion failed")
+              print(f"Artwork ready: {check.format}, {check.size}")
+          '@ | python -
+
       - name: Configure JUCE project
         run: cmake -S GC_MOLO_S_VST3 -B GC_MOLO_S_VST3/build -A x64
 
