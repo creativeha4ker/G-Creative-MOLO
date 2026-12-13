@@ -1,0 +1,27 @@
+name: Build G-Creative AI Choir 100
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "GC_AI_CHOIR_100/**"
+      - ".github/workflows/build-ai-choir.yml"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S GC_AI_CHOIR_100 -B build -A x64
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target GCreativeAIChoir100_VST3
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: G-CREATIVE-AI-CHOIR-100-Windows-VST3
+          path: build/GC_GCreativeAIChoir100_artefacts/Release/VST3/
