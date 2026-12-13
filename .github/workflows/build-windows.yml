@@ -1,0 +1,37 @@
+name: Build G-Creative MOLO S
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "GC_MOLO_S_VST3/**"
+      - ".github/workflows/build-windows.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure JUCE project
+        run: cmake -S GC_MOLO_S_VST3 -B GC_MOLO_S_VST3/build -A x64
+
+      - name: Build VST3
+        run: cmake --build GC_MOLO_S_VST3/build --config Release --target GCreativeMoloS_VST3
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "GC_MOLO_S_VST3\installer\GCreativeMoloS.iss"'
+
+      - name: Upload VST3 and installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: G-Creative-MOLO-S-Windows-Build
+          path: |
+            GC_MOLO_S_VST3/build/GC..._artefacts/Release/VST3/G-Creative MOLO S.vst3
+            GC_MOLO_S_VST3/G-Creative_MOLO_S_Setup.exe
+          if-no-files-found: error
