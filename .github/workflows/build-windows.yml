@@ -24,7 +24,7 @@ jobs:
           $text = Get-Content $cmake -Raw
           if ($text -notmatch "GENERATE_JUCE_HEADER") {
             $text = $text -replace '(juce_add_plugin\(GCcreativeMoloS|juce_add_plugin\(GCreativeMoloS)', '$1'
-            $text = $text -replace '(juce_add_plugin\(GCreativeMoloS\r?\n)', '$1    GENERATE_JUCE_HEADER TRUE' + "`r`n"
+            $text = $text.Replace("juce_add_plugin(GCreativeMoloS`n", "juce_add_plugin(GCreativeMoloS`n    GENERATE_JUCE_HEADER TRUE`n")
             Set-Content -Path $cmake -Value $text -Encoding utf8
           }
 
