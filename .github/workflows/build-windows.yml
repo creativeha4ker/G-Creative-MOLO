@@ -3,9 +3,6 @@ name: Build G-Creative MOLO S
 on:
   workflow_dispatch:
   push:
-    paths:
-      - "GC_MOLO_S_VST3/**"
-      - ".github/workflows/build-windows.yml"
 
 jobs:
   build:
@@ -13,6 +10,14 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Extract uploaded project ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter "G-Creative_MOLO_S_VST3_Project*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Project ZIP was not found in repository root." }
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force
+          if (-not (Test-Path "GC_MOLO_S_VST3/CMakeLists.txt")) { throw "CMakeLists.txt missing after extraction." }
 
       - name: Configure JUCE project
         run: cmake -S GC_MOLO_S_VST3 -B GC_MOLO_S_VST3/build -A x64
