@@ -11,13 +11,28 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Extract uploaded project ZIP
+      - name: Extract and prepare JUCE project
         shell: pwsh
         run: |
           $zip = Get-ChildItem -Path . -Filter "G-Creative_MOLO_S_VST3_Project*.zip" | Select-Object -First 1
           if (-not $zip) { throw "Project ZIP was not found in repository root." }
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force
-          if (-not (Test-Path "GC_MOLO_S_VST3/CMakeLists.txt")) { throw "CMakeLists.txt missing after extraction." }
+          $cmake = "GC_MOLO_S_VST3/CMakeLists.txt"
+          if (-not (Test-Path $cmake)) { throw "CMakeLists.txt missing after extraction." }
+
+          # JUCE CMake projects must explicitly generate JuceHeader.h when source files include it.
+          $text = Get-Content $cmake -Raw
+          if ($text -notmatch "GENERATE_JUCE_HEADER") {
+            $text = $text -replace '(juce_add_plugin\(GCcreativeMoloS|juce_add_plugin\(GCreativeMoloS)', '$1'
+            $text = $text -replace '(juce_add_plugin\(GCreativeMoloS\r?\n)', '$1    GENERATE_JUCE_HEADER TRUE' + "`r`n"
+            Set-Content -Path $cmake -Value $text -Encoding utf8
+          }
+
+          # Correct JUCE's generated artifact directory in the Inno Setup recipe.
+          $iss = "GC_MOLO_S_VST3/installer/GCreativeMoloS.iss"
+          $installer = Get-Content $iss -Raw
+          $installer = $installer.Replace('GC..._artefacts', 'GCreativeMoloS_artefacts')
+          Set-Content -Path $iss -Value $installer -Encoding utf8
 
       - name: Configure JUCE project
         run: cmake -S GC_MOLO_S_VST3 -B GC_MOLO_S_VST3/build -A x64
@@ -37,6 +52,6 @@ jobs:
         with:
           name: G-Creative-MOLO-S-Windows-Build
           path: |
-            GC_MOLO_S_VST3/build/GC..._artefacts/Release/VST3/G-Creative MOLO S.vst3
+            GC_MOLO_S_VST3/build/GCreativeMoloS_artefacts/Release/VST3/G-Creative MOLO S.vst3
             GC_MOLO_S_VST3/G-Creative_MOLO_S_Setup.exe
           if-no-files-found: error
