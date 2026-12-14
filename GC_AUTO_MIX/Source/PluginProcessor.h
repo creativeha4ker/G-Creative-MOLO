@@ -31,6 +31,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     std::array<float, 2> hpInput{}, hpOutput{}, essLowpass{}, levelEnvelope{}, deEssEnvelope{}, compressorEnvelope{};
     float autoGain = 1.0f;
+    float limiterGain = 1.0f;
     double sr = 44100.0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GCreativeAutoMixAudioProcessor)
 };
