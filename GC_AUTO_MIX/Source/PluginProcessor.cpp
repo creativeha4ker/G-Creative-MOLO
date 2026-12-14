@@ -122,19 +122,19 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
         return false;
     }
 
-    if (document.getProperty("schema_version", juce::var()).toString() != "1")
+    if (root->getProperty("schema_version").toString() != "1")
     {
         error = "Unsupported match JSON schema_version. Expected version 1.";
         return false;
     }
 
-    if (document.getProperty("engine", juce::var()).toString() != "gcreative.reference-match")
+    if (root->getProperty("engine").toString() != "gcreative.reference-match")
     {
         error = "This file was not created by the G-Creative reference-match engine.";
         return false;
     }
 
-    const auto values = document.getProperty("parameters", juce::var());
+    const auto values = root->getProperty("parameters");
     const auto* parameterObject = values.getDynamicObject();
     if (parameterObject == nullptr)
     {
