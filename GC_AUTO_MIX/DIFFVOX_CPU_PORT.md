@@ -40,3 +40,26 @@ The published workflow uses paired dry/wet vocal material and performs inference
 - No pretrained encoder/checkpoint or training-analysis assets have yet been bundled into this project.
 - No AI reference-match result has yet been generated or validated.
 - This note supersedes any earlier assumption that upstream DiffVox ITO can run CPU-only without modification.
+
+
+## Source-level audit at the pinned revision
+
+The following hard-coded CUDA transfers were confirmed in upstream `ito.py`:
+
+- PCA prior: `baseline_vec` and `cov`.
+- Effects chain: `fx.cuda()`.
+- Regression path: `model.cuda()`, `param_stats["mu"]`, and `param_stats["std"]`.
+- Encoder path: `load_param_model().cuda()`, `load_mfcc_feature_extractor().cuda()`, or `load_mir_feature_extractor().cuda()`.
+- Loss path: `MultiResolutionSTFTLoss(...).cuda()`, `MLDRLoss(...).cuda()`, and `MLDRLoss(mid_side=True).cuda()`. The sum/difference STFT loss is not explicitly moved in the current source, so device placement must be made consistent rather than mechanically replacing calls.
+- Training vectors: `train_params`, plus each loop's normalized dry/wet tensors and `gt_param`.
+
+Additional portability issues found:
+- The regression `param_stats.pt` loads do not consistently specify `map_location`; CPU port must use explicit CPU mapping.
+- The real-time preset `presets/rt_config.yaml` still declares `device: cuda`.
+- The `afx-rep` loader itself loads its checkpoint on CPU, but `ito.py` immediately moves the returned model to CUDA.
+- ITO computes gradients through the effects chain for every optimisation step. CPU execution is technically plausible, but 1000 steps must not be assumed practical on a low-end processor.
+- The reference peak normalisation divides by the reference peak. A silent/near-silent reference needs an explicit guard before optimisation.
+
+## Safe porting rule
+
+Do not perform a global text replacement of `.cuda()` with `.cpu()`. Add one device variable at the CLI boundary, pass it into model/tensor/checkpoint construction, and keep every input, parameter, model buffer, loss module, and optimiser variable on that same device. Add a CPU smoke test for each encoder/method combination actually supported. Start with a short clip and a low optimisation-step count; profile before exposing a user-facing control.
