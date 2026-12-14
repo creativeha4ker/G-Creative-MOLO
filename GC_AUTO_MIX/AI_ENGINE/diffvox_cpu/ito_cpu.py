@@ -53,6 +53,13 @@ def get_reference_query_chunks(dry_audio, wet_audio, chunk_size, sr):
     return ref_audio, raw_audio
 
 
+def safe_peak_scaler(audio: torch.Tensor) -> torch.Tensor:
+    peak = audio.abs().max()
+    if not torch.isfinite(peak) or peak.item() < 1e-8:
+        raise ValueError("Reference audio is silent or invalid; cannot normalise it")
+    return 1 / peak
+
+
 def logp_y_given_x(y, mu, std):
     cos_dist = torch.arccos((y @ mu).clamp(-1.0 + 1e-6, 1.0 - 1e-6))
     return -0.5 * (cos_dist / std).pow(2) - 0.5 * math.log(2 * math.pi) - std.log()
@@ -71,10 +78,7 @@ def one_evaluation(
     weight: float,
 ) -> torch.Tensor:
 
-    ref_peak = ref_audio.abs().max()
-    if not torch.isfinite(ref_peak) or ref_peak.item() < 1e-8:
-        raise ValueError("Reference audio is silent or invalid; cannot normalise it")
-    peak_scaler = 1 / ref_peak
+    peak_scaler = safe_peak_scaler(ref_audio)
     ref_audio = ref_audio * peak_scaler
 
     print(ref_audio.shape, raw_audio.shape)
@@ -93,8 +97,8 @@ def one_evaluation(
             )
             mid_embs_pred, side_embs_pred = mid_side_embeds_fn(preds)
 
-            mid_cos = torch.arccos(mid_embs_pred @ ref_mid_embs.T)
-            side_cos = torch.arccos(side_embs_pred @ ref_side_embs.T)
+            mid_cos = torch.arccos((mid_embs_pred @ ref_mid_embs.T).clamp(-1.0 + 1e-6, 1.0 - 1e-6))
+            side_cos = torch.arccos((side_embs_pred @ ref_side_embs.T).clamp(-1.0 + 1e-6, 1.0 - 1e-6))
 
             mid_std = mid_cos.square().mean().sqrt()
             side_std = side_cos.square().mean().sqrt()
@@ -141,7 +145,7 @@ def find_closest_training_sample(
     raw_audio: torch.Tensor,
 ) -> torch.Tensor:
 
-    peak_scaler = 1 / ref_audio.abs().max()
+    peak_scaler = safe_peak_scaler(ref_audio)
     ref_audio = ref_audio * peak_scaler
 
     print(ref_audio.shape, raw_audio.shape)
