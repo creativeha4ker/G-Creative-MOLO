@@ -1,6 +1,9 @@
 """Synthetic regression tests for the CPU WAV alignment utility."""
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import sys
 import tempfile
 import unittest
@@ -29,11 +32,14 @@ class AlignmentTests(unittest.TestCase):
     def test_cli_writes_common_44100_hz_pair(self):
         sr = 44100
         seconds = 5.0
-        t = np.arange(int(sr * seconds), dtype=np.float32) / sr
-        # Modulated carrier gives the RMS envelope a repeatable alignment signature.
-        mod = 0.15 + 0.75 * (0.5 + 0.5 * np.sin(2 * np.pi * 1.7 * t)) ** 2
-        dry = (mod * (0.5 * np.sin(2 * np.pi * 220 * t))).astype(np.float32)
-        delay = int(0.4 * sr)
+        hop = int(sr * 0.020)
+        rng = np.random.default_rng(91)
+        # Non-periodic block levels avoid false correlation peaks from a repeating envelope.
+        levels = rng.uniform(0.12, 0.9, size=int(seconds * sr / hop)).astype(np.float32)
+        mod = np.repeat(levels, hop)
+        t = np.arange(len(mod), dtype=np.float32) / sr
+        dry = (mod * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+        delay = 20 * hop
         wet = np.concatenate([np.zeros(delay, dtype=np.float32), dry])
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -45,9 +51,13 @@ class AlignmentTests(unittest.TestCase):
                 "align_pair.py", str(dry_path), str(wet_path),
                 "--output-dir", str(output), "--max-lag-seconds", "1.0",
             ]
-            with patch.object(sys, "argv", argv):
+            captured = io.StringIO()
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(captured):
                 result = align_pair.main()
             self.assertEqual(result, 0)
+            report = json.loads(captured.getvalue())
+            self.assertEqual(report["lag_blocks"], 20)
+            self.assertGreater(report["confidence"], 0.12)
             dry_out = output / "dry_aligned_44100.wav"
             wet_out = output / "reference_aligned_44100.wav"
             self.assertTrue(dry_out.is_file())
