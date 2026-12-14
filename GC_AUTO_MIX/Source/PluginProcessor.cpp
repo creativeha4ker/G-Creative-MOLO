@@ -123,7 +123,8 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
     }
 
     const auto schemaVersion = root->getProperty("schema_version");
-    if (!schemaVersion.isInt() || static_cast<int>(schemaVersion) != 1)
+    const bool isNumericVersion = schemaVersion.isInt() || schemaVersion.isInt64();
+    if (!isNumericVersion || static_cast<int>(schemaVersion) != 1)
     {
         error = "Unsupported match JSON schema_version. Expected numeric version 1.";
         return false;
@@ -140,6 +141,13 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
     if (parameterObject == nullptr)
     {
         error = "Invalid JSON: the parameters field must be an object.";
+        return false;
+    }
+
+    // The version-1 schema disallows unknown parameter keys.
+    if (parameterObject->getProperties().size() != 6)
+    {
+        error = "Invalid parameters object: expected exactly six supported parameter keys.";
         return false;
     }
 
