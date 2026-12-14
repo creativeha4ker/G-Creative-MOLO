@@ -34,12 +34,14 @@ GCreativeAutoMixAudioProcessorEditor::GCreativeAutoMixAudioProcessorEditor(GCrea
         statusLabel.setText(presetSelector.getText() + " loaded. Adjust by listening.", juce::dontSendNotification);
     };
     addAndMakeVisible(loadMatchButton);
+    addAndMakeVisible(saveMatchButton);
     addAndMakeVisible(statusLabel);
 
     loadMatchButton.onClick = [this]
     {
         // Keep one asynchronous chooser alive at a time.
         loadMatchButton.setEnabled(false);
+        saveMatchButton.setEnabled(false);
         statusLabel.setText("Choose a reference-match JSON file...", juce::dontSendNotification);
 
         fileChooser = std::make_unique<juce::FileChooser>(
@@ -56,6 +58,7 @@ GCreativeAutoMixAudioProcessorEditor::GCreativeAutoMixAudioProcessorEditor(GCrea
                     return;
 
                 safeThis->loadMatchButton.setEnabled(true);
+                safeThis->saveMatchButton.setEnabled(true);
                 const auto selectedFile = chooser.getResult();
                 if (!selectedFile.existsAsFile())
                 {
@@ -74,7 +77,66 @@ GCreativeAutoMixAudioProcessorEditor::GCreativeAutoMixAudioProcessorEditor(GCrea
             });
     };
 
-    statusLabel.setText("Load a version-1 G-Creative match JSON file.", juce::dontSendNotification);
+
+    saveMatchButton.onClick = [this]
+    {
+        auto root = juce::var(new juce::DynamicObject());
+        auto* rootObject = root.getDynamicObject();
+        rootObject->setProperty("schema_version", 1);
+        rootObject->setProperty("engine", "gcreative.reference-match");
+
+        auto parameterValues = juce::var(new juce::DynamicObject());
+        auto* valuesObject = parameterValues.getDynamicObject();
+        for (const auto* id : { "amount", "target", "compression", "gate", "deess", "output" })
+            if (const auto* value = processor.parameters.getRawParameterValue(id))
+                valuesObject->setProperty(id, value->load());
+
+        rootObject->setProperty("parameters", parameterValues);
+        const auto jsonText = juce::JSON::toString(root, true);
+
+        loadMatchButton.setEnabled(false);
+        saveMatchButton.setEnabled(false);
+        statusLabel.setText("Choose where to save the match JSON...", juce::dontSendNotification);
+        fileChooser = std::make_unique<juce::FileChooser>(
+            "Save G-Creative reference-match JSON",
+            juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                .getChildFile("G-Creative-Match.json"),
+            "*.json");
+
+        juce::Component::SafePointer<GCreativeAutoMixAudioProcessorEditor> safeThis(this);
+        fileChooser->launchAsync(
+            juce::FileBrowserComponent::saveMode
+                | juce::FileBrowserComponent::canSelectFiles
+                | juce::FileBrowserComponent::warnAboutOverwriting,
+            [safeThis, jsonText](const juce::FileChooser& chooser)
+            {
+                if (safeThis == nullptr)
+                    return;
+
+                safeThis->loadMatchButton.setEnabled(true);
+                safeThis->saveMatchButton.setEnabled(true);
+                auto destination = chooser.getResult();
+                if (destination == juce::File{})
+                {
+                    safeThis->statusLabel.setText(
+                        "Save cancelled. Current settings are unchanged.",
+                        juce::dontSendNotification);
+                    return;
+                }
+
+                destination = destination.withFileExtension("json");
+                if (destination.replaceWithText(jsonText))
+                    safeThis->statusLabel.setText(
+                        "Match JSON saved: " + destination.getFileName(),
+                        juce::dontSendNotification);
+                else
+                    safeThis->statusLabel.setText(
+                        "Could not write the JSON file. Check folder permissions.",
+                        juce::dontSendNotification);
+            });
+    };
+
+    statusLabel.setText("Load or save a version-1 G-Creative match JSON file.", juce::dontSendNotification);
     statusLabel.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.75f));
     statusLabel.setJustificationType(juce::Justification::centred);
 }
@@ -94,6 +156,8 @@ void GCreativeAutoMixAudioProcessorEditor::resized()
 {
     presetSelector.setBounds(12, 72, getWidth()-24, 30);
     controls.setBounds(12, 112, getWidth()-24, getHeight()-202);
-    loadMatchButton.setBounds(12, getHeight()-78, getWidth()-24, 30);
+    const int buttonWidth = (getWidth() - 36) / 2;
+    loadMatchButton.setBounds(12, getHeight()-78, buttonWidth, 30);
+    saveMatchButton.setBounds(24 + buttonWidth, getHeight()-78, buttonWidth, 30);
     statusLabel.setBounds(12, getHeight()-44, getWidth()-24, 24);
 }
