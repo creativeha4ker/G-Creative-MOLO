@@ -34,6 +34,14 @@ class DiffVoxCpuPortTests(unittest.TestCase):
         self.assertIn('torch.load(train_root / "param_stats.pt", map_location=device)', self.source)
         self.assertIn('torch.load(ckpt_dir / "param_stats.pt", map_location=device)', self.source)
 
+    def test_both_optimisation_paths_use_safe_peak_normalisation(self):
+        self.assertEqual(self.source.count("safe_peak_scaler(ref_audio)"), 2)
+
+    def test_embedding_arccos_inputs_are_clamped(self):
+        self.assertNotIn("torch.arccos(mid_embs_pred @ ref_mid_embs.T)", self.source)
+        self.assertNotIn("torch.arccos(side_embs_pred @ ref_side_embs.T)", self.source)
+        self.assertIn(".clamp(-1.0 + 1e-6, 1.0 - 1e-6)", self.source)
+
     def test_silent_reference_is_rejected_before_peak_normalisation(self):
         self.assertIn('Reference audio is silent or invalid', self.source)
 
