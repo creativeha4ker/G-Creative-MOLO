@@ -25,6 +25,12 @@ class MatchJsonValidationError(ValueError):
     """Raised when a match JSON document violates the v1 contract."""
 
 
+def _is_finite_number(value: Any) -> bool:
+    # Integers are finite by definition; converting a huge Python int to float
+    # can overflow, so only floating-point values need math.isfinite().
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
 def validate_document(document: Any) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise MatchJsonValidationError("Root must be a JSON object.")
@@ -50,8 +56,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                 raise MatchJsonValidationError("analysis.sample_rate must be an integer >= 16000.")
         if "confidence" in analysis:
             confidence = analysis["confidence"]
-            if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
-                    or not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0):
+            if (not _is_finite_number(confidence) or not 0.0 <= confidence <= 1.0):
                 raise MatchJsonValidationError("analysis.confidence must be finite and between 0 and 1.")
 
     params = document.get("parameters")
@@ -66,8 +71,7 @@ def validate_document(document: Any) -> dict[str, Any]:
 
     for name, (minimum, maximum) in PARAMETER_RANGES.items():
         value = params[name]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value)):
+        if not _is_finite_number(value):
             raise MatchJsonValidationError(f"{name} must be a finite JSON number.")
         if not minimum <= value <= maximum:
             raise MatchJsonValidationError(
