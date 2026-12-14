@@ -75,7 +75,7 @@ def validate_document(document: Any) -> dict[str, Any]:
             raise MatchJsonValidationError(f"{name} must be a finite JSON number.")
         if not minimum <= value <= maximum:
             raise MatchJsonValidationError(
-                f"{name}={value} is outside the supported range [{minimum}, {maximum}]."
+                f"{name} is outside the supported range [{minimum}, {maximum}]."
             )
     return document
 
