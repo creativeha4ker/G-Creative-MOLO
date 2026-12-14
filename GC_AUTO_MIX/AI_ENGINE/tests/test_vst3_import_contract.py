@@ -21,6 +21,13 @@ class Vst3ImportContractTests(unittest.TestCase):
     def test_unknown_root_keys_are_rejected(self):
         self.assertIn("Unknown top-level match JSON key:", self.source)
 
+    def test_match_json_import_has_a_file_size_limit_before_parsing(self):
+        self.assertIn("maxMatchFileBytes = 1024 * 1024", self.source)
+        self.assertLess(
+            self.source.index("file.getSize() > maxMatchFileBytes"),
+            self.source.index("juce::JSON::parse(file)"),
+        )
+
     def test_out_of_range_values_are_rejected_not_clamped(self):
         self.assertIn("Out-of-range parameter value:", self.source)
         self.assertIn("numericValue < static_cast<double>(range.start)", self.source)
