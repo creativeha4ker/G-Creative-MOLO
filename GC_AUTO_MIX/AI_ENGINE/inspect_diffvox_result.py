@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from pathlib import Path
 from typing import Any
 
@@ -39,13 +38,35 @@ def inspect_result(result_file: Path, eval_info: Path) -> dict[str, Any]:
     with eval_info.open("r", encoding="utf-8") as handle:
         info = json.load(handle)
 
+    if not isinstance(meta, dict):
+        raise ValueError(f"Expected meta.yaml to contain a mapping: {meta_file}")
+    if not isinstance(info, dict):
+        raise ValueError(f"Expected evaluation info.json to contain an object: {eval_info}")
+
     tensor = _load_tensor(result_file)
-    finite = bool(torch.isfinite(tensor).all().item())
+    finite_mask = torch.isfinite(tensor)
+    finite = bool(finite_mask.all().item())
     params_keys = info.get("params_keys", [])
     original_shapes = info.get("params_original_shapes", [])
 
+    if not isinstance(params_keys, list) or not isinstance(original_shapes, list):
+        raise ValueError("params_keys and params_original_shapes must both be lists")
     if len(params_keys) != len(original_shapes):
         raise ValueError("params_keys and params_original_shapes have different lengths")
+
+    parameter_layout = []
+    for name, shape in zip(params_keys, original_shapes):
+        if not isinstance(name, str) or not name:
+            raise ValueError("Every params_keys entry must be a non-empty string")
+        if not isinstance(shape, (list, tuple)):
+            raise ValueError(f"Invalid original shape for parameter {name!r}: {shape!r}")
+        if any(not isinstance(dimension, int) or isinstance(dimension, bool) or dimension < 0
+               for dimension in shape):
+            raise ValueError(f"Invalid dimensions for parameter {name!r}: {shape!r}")
+        parameter_layout.append({
+            "name": name,
+            "original_shape": list(shape) if shape else [1],
+        })
 
     return {
         "result_file": str(result_file.resolve()),
@@ -55,10 +76,7 @@ def inspect_result(result_file: Path, eval_info: Path) -> dict[str, Any]:
         "tensor_dtype": str(tensor.dtype),
         "tensor_finite": finite,
         "tensor_num_finite": int(torch.isfinite(tensor).sum().item()),
-        "parameter_layout": [
-            {"name": str(name), "original_shape": list(shape) if shape else [1]}
-            for name, shape in zip(params_keys, original_shapes)
-        ],
+        "parameter_layout": parameter_layout,
         "alignment_shift": meta.get("alignment_shift"),
         "plugin_mapping_status": "not_calibrated",
         "warning": (
