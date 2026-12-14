@@ -186,8 +186,15 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
             return false;
         }
 
-        const auto legalValue = parameter->getNormalisableRange().snapToLegalValue(
-            static_cast<float>(numericValue));
+        const auto range = parameter->getNormalisableRange();
+        if (numericValue < static_cast<double>(range.start)
+            || numericValue > static_cast<double>(range.end))
+        {
+            error = "Out-of-range parameter value: " + id;
+            return false;
+        }
+
+        const auto legalValue = range.snapToLegalValue(static_cast<float>(numericValue));
         pending.add({ parameter, parameter->convertTo0to1(legalValue) });
     }
 
