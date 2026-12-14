@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Sony Group Corporation. All rights reserved.
+# Copyright (c) 2025 Chin-Yun Yu.
 # Derived from SonyResearch/diffvox ito.py at
 # 97ae464c758346a2b1474f533639135b114c0ce4.
 # Original project license: MIT. Preserve the upstream LICENSE when redistributing.
