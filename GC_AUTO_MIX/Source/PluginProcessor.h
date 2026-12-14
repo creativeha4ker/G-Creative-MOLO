@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <array>
+#include <juce_dsp/juce_dsp.h>
 
 class GCreativeAutoMixAudioProcessor final : public juce::AudioProcessor
 {
@@ -32,6 +33,7 @@ private:
     std::array<float, 2> hpInput{}, hpOutput{}, essLowpass{}, levelEnvelope{}, deEssEnvelope{}, compressorEnvelope{};
     float autoGain = 1.0f;
     float limiterGain = 1.0f;
+    std::array<juce::dsp::IIR::Filter<float>, 2> eqLow, eqMid, eqHigh;
     double sr = 44100.0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GCreativeAutoMixAudioProcessor)
 };
