@@ -63,3 +63,21 @@ Additional portability issues found:
 ## Safe porting rule
 
 Do not perform a global text replacement of `.cuda()` with `.cpu()`. Add one device variable at the CLI boundary, pass it into model/tensor/checkpoint construction, and keep every input, parameter, model buffer, loss module, and optimiser variable on that same device. Add a CPU smoke test for each encoder/method combination actually supported. Start with a short clip and a low optimisation-step count; profile before exposing a user-facing control.
+
+
+## First implementation slice added
+
+A local forked entry point now exists at
+`GC_AUTO_MIX/AI_ENGINE/diffvox_cpu/ito_cpu.py`, based on the pinned upstream
+`ito.py` revision. It defaults to CPU, supports `--cpu-threads`, uses device-aware
+model/tensor/loss placement, maps regression statistics to the selected device,
+guards silent reference normalisation, clamps cosine inputs, and fails clearly if
+all evaluation items are skipped.
+
+Static checks live in `AI_ENGINE/tests/test_diffvox_cpu_port.py`. These checks
+validate Python syntax and the absence of tensor `.cuda()` calls, but they do not
+prove that every upstream FX module, encoder, checkpoint, and dataset works on CPU.
+A complete inference smoke test remains blocked until the matching DiffVox dependency
+set and prepared train/evaluation analysis assets are available. The port must not be
+described as a working AI matcher until that smoke test succeeds on a real prepared
+pair.
