@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -94,8 +95,10 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        if args.max_lag_seconds <= 0 or args.max_lag_seconds > 30:
-            raise ValueError("--max-lag-seconds must be > 0 and <= 30")
+        if not math.isfinite(args.max_lag_seconds) or not 0 < args.max_lag_seconds <= 30:
+            raise ValueError("--max-lag-seconds must be finite, > 0, and <= 30")
+        if not math.isfinite(args.min_confidence) or not 0 <= args.min_confidence <= 1:
+            raise ValueError("--min-confidence must be finite and between 0 and 1")
         dry, sr = load_audio(args.dry_target)
         wet, wet_sr = load_audio(args.processed_reference)
         if sr != wet_sr:
