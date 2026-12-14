@@ -63,20 +63,23 @@ def main() -> int:
     try:
         dry = inspect_wav(args.dry_target)
         reference = inspect_wav(args.processed_reference)
+        # Different rates and leading/trailing silence are valid before alignment.
+        # Report them as advisories; align_pair.py performs resampling and overlap trimming.
+        advisories = []
         if dry["sample_rate"] != reference["sample_rate"]:
-            raise ValueError(
-                "Sample rates differ: dry target is "
-                f'{dry["sample_rate"]} Hz, reference is {reference["sample_rate"]} Hz'
-            )
-        if abs(dry["duration_seconds"] - reference["duration_seconds"]) > 0.25:
-            raise ValueError(
-                "Durations differ by more than 250 ms. Trim/align the files before analysis."
+            advisories.append("Sample rates differ; align_pair.py will resample both to 44.1 kHz.")
+        duration_delta = abs(dry["duration_seconds"] - reference["duration_seconds"])
+        if duration_delta > 0.25:
+            advisories.append(
+                f"Durations differ by {duration_delta:.3f}s; confirm the files are the same take "
+                "and inspect the common region after alignment."
             )
 
         report = {
             "ok": True,
             "stage": "input_preflight_only",
             "device": "cpu",
+            "advisories": advisories,
             "dry_target": dry,
             "processed_reference": reference,
             "notice": (
@@ -85,7 +88,7 @@ def main() -> int:
             ),
         }
         print(json.dumps(report, indent=2) if args.json else
-              "PASS: both WAV files passed basic checks. AI analysis has not been run.")
+              "PASS: both WAV files passed basic checks. Review advisories if shown; AI analysis has not been run.")
         return 0
     except ValueError as exc:
         report = {"ok": False, "stage": "input_preflight_only", "error": str(exc)}
