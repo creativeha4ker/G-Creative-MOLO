@@ -1,5 +1,11 @@
 name: Windows VST3 and CPU analyzer checks
 
+# Keep only the newest validation run for this branch; stale queued commits
+# should not consume Windows runners after newer source changes are pushed.
+concurrency:
+  group: windows-vst3-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [feature/g-creative-auto-mix]
