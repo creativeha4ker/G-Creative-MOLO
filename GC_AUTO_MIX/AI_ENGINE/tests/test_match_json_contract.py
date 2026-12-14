@@ -64,6 +64,12 @@ class MatchJsonContractTests(unittest.TestCase):
         with self.assertRaises(MatchJsonValidationError):
             validate_document(document)
 
+    def test_validator_rejects_oversized_integer_without_crashing(self):
+        document = json.loads(json.dumps(EXAMPLE))
+        document["parameters"]["output"] = 10 ** 10000
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
     def test_validator_rejects_unknown_parameter(self):
         document = json.loads(json.dumps(EXAMPLE))
         document["parameters"]["made_up"] = 0.5
