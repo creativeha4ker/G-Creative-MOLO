@@ -10,5 +10,8 @@ public:
 private:
  GCreativeAutoMixAudioProcessor& processor;
  juce::GenericAudioProcessorEditor controls;
+ juce::TextButton loadMatchButton { "LOAD MATCH JSON" };
+ juce::Label statusLabel;
+ std::unique_ptr<juce::FileChooser> fileChooser;
  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GCreativeAutoMixAudioProcessorEditor)
 };
