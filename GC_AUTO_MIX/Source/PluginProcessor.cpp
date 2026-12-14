@@ -25,7 +25,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GCreativeAutoMixAudioProcess
 void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int)
 {
     sr = sampleRate;
-    hpInput.fill(0.0f); hpOutput.fill(0.0f); highPrev.fill(0.0f); levelEnvelope.fill(0.0f);
+    hpInput.fill(0.0f); hpOutput.fill(0.0f); essLowpass.fill(0.0f); levelEnvelope.fill(0.0f);
     deEssEnvelope.fill(0.0f); autoGain = 1.0f;
 }
 
@@ -55,19 +55,22 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
     const float rms = std::sqrt(static_cast<float>(sumSq / juce::jmax(1, channels * n)));
     const float target = juce::Decibels::decibelsToGain(targetDb);
     const float wantedGain = rms > 1.0e-5f ? juce::jlimit(0.25f, 4.0f, target / rms) : 1.0f;
-    const float blockSmooth = 1.0f - std::exp(-static_cast<float>(n) / static_cast<float>(sr * 0.35));
-    autoGain += (wantedGain - autoGain) * blockSmooth;
+    // Smooth the target gain per sample to avoid block-boundary gain steps.
+    const float gainSmooth = std::exp(-1.0f / (0.35f * static_cast<float>(sr)));
 
     const float hpAlpha = std::exp(-2.0f * juce::MathConstants<float>::pi * 75.0f / static_cast<float>(sr));
+    const float essLowpassAlpha = std::exp(-2.0f * juce::MathConstants<float>::pi * 5500.0f / static_cast<float>(sr));
     const float envA = std::exp(-1.0f / (0.012f * static_cast<float>(sr)));
     const float releaseA = std::exp(-1.0f / (0.11f * static_cast<float>(sr)));
-    const float essA = std::exp(-1.0f / (0.004f * static_cast<float>(sr)));
+    const float essAttackA = std::exp(-1.0f / (0.003f * static_cast<float>(sr)));
+    const float essReleaseA = std::exp(-1.0f / (0.075f * static_cast<float>(sr)));
     const float gateFloor = juce::Decibels::decibelsToGain(-55.0f + gate * 25.0f);
     const float threshold = juce::Decibels::decibelsToGain(-20.0f);
     const float compAmount = juce::jlimit(0.0f, 1.0f, amount);
 
     for (int i = 0; i < n; ++i)
     {
+        autoGain = gainSmooth * autoGain + (1.0f - gainSmooth) * wantedGain;
         for (int c = 0; c < channels; ++c)
         {
             const auto k = static_cast<size_t>(c);
@@ -75,12 +78,16 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
             // Gentle 75 Hz high-pass to reduce rumble.
             const float hp = hpAlpha * (hpOutput[k] + x - hpInput[k]);
             hpInput[k] = x; hpOutput[k] = hp;
-            // Fast high-frequency detector for adjustable de-essing.
-            const float high = hp - highPrev[k];
-            highPrev[k] = hp;
+
+            // A 5.5 kHz high-pass band drives the de-esser detector.
+            // This avoids using a raw sample difference, which overreacts to transients.
+            essLowpass[k] = essLowpassAlpha * essLowpass[k]
+                          + (1.0f - essLowpassAlpha) * hp;
+            const float high = hp - essLowpass[k];
             const float essLevel = std::abs(high);
-            deEssEnvelope[k] = essA * deEssEnvelope[k] + (1.0f - essA) * essLevel;
-            const float essReduction = juce::jlimit(0.0f, 0.65f, (deEssEnvelope[k] - 0.018f) * 7.0f) * deEss;
+            const float essCoeff = essLevel > deEssEnvelope[k] ? essAttackA : essReleaseA;
+            deEssEnvelope[k] = essCoeff * deEssEnvelope[k] + (1.0f - essCoeff) * essLevel;
+            const float essReduction = juce::jlimit(0.0f, 0.55f, (deEssEnvelope[k] - 0.035f) * 5.0f) * deEss;
             x = hp - high * essReduction;
 
             const float level = std::abs(x);
