@@ -1,10 +1,9 @@
 name: Build G-Creative Auto Mix
 on:
+  # The windows-vst3 workflow already builds this target on every relevant push
+  # and also runs the CPU analyzer tests. Keep this workflow manual-only to
+  # avoid queuing a duplicate Windows build for each source commit.
   workflow_dispatch:
-  push:
-    paths:
-      - "GC_AUTO_MIX/**"
-      - ".github/workflows/build-auto-mix.yml"
 jobs:
   build-windows:
     runs-on: windows-latest
