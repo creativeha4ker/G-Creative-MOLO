@@ -41,15 +41,15 @@ jobs:
           s = s.replace(r"\\n    sampleLabel.setBounds", "\n    sampleLabel.setBounds")
           e.write_text(s, encoding="utf-8")
 
-          # The supplied v4 archive contains two literal backslash-n sequences
-          # where real source newlines are required by C++.
-          for name, line_fragment in [
-              ("PluginEditor.h", "std::unique_ptr<juce::FileChooser>"),
-              ("PluginEditor.cpp", "loadButton.setBounds")
+          # Repair only malformed separators immediately before known C++ statements.
+          # The archive may contain one or more literal backslashes before the n.
+          for name, following in [
+              ("PluginEditor.h", r"std::unique_ptr"),
+              ("PluginEditor.cpp", r"(?:sampleLabel|loadButton)"),
           ]:
               q = Path("GC_INSTRUMENT_FX/Source") / name
               t = q.read_text(encoding="utf-8")
-              t = t.replace(r"\n", "\n")
+              t = re.sub(r"\\+n(?=\s*" + following + r")", "\\n", t)
               q.write_text(t, encoding="utf-8")
           '@ | Set-Content -Path prepare.py -Encoding utf8
           python prepare.py
