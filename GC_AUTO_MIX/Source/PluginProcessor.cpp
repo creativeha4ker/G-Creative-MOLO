@@ -156,9 +156,9 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
                 const float reductionDb = overDb * (1.0f - 1.0f / ratio);
                 compressed *= juce::Decibels::decibelsToGain(-reductionDb * compAmount);
             }
-            const float processed = compressed * autoGain * gateGain * outGain;
+            const float processed = compressed * autoGain * gateGain;
             const float dry = b.getSample(c, i);
-            float mixed = dry * (1.0f - amount) + processed * amount;
+            float mixed = (dry * (1.0f - amount) + processed * amount) * outGain;
             mixed = eqHigh[k].processSample(eqMid[k].processSample(eqLow[k].processSample(mixed)));
             b.setSample(c, i, mixed);
         }
