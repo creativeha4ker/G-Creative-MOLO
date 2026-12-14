@@ -67,7 +67,7 @@ From this directory run:
 py -m unittest discover -s tests -v
 ```
 
-The synthetic tests cover lag direction, a non-periodic delayed WAV fixture, exact estimated offset, and the WAV alignment output path. Repeating or highly periodic vocal envelopes can still create ambiguous correlation peaks; confidence is a diagnostic, not proof of correct alignment. Passing synthetic tests does not replace validation with real vocals or a Windows VST3 build.
+The automated CPU test suite covers WAV alignment, match-JSON validation, and the heuristic vocal analyzer (valid preset output, silent/short input rejection, and clipping-risk reporting). These are synthetic tests; they do not replace validation with real vocals or listening in a DAW.
 
 ## Current honest status
 
