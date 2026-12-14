@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "engine": "gcreative.reference-match",
+  "analysis": {
+    "method": "manual-test-fixture-not-ai",
+    "sample_rate": 44100,
+    "confidence": 0.0
+  },
+  "parameters": {
+    "amount": 0.75,
+    "target": -18.0,
+    "compression": 3.0,
+    "gate": 0.15,
+    "deess": 0.35,
+    "output": 0.0
+  }
+}
