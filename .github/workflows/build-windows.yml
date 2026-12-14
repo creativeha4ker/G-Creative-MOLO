@@ -1,8 +1,12 @@
-name: Build G-Creative MOLO S
+name: Build G-Creative Auto Mix
 
 on:
   workflow_dispatch:
   push:
+    branches: [feature/g-creative-auto-mix]
+    paths:
+      - "GC_AUTO_MIX/**"
+      - ".github/workflows/build-windows.yml"
 
 jobs:
   build:
@@ -11,72 +15,24 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Extract and prepare JUCE project
-        shell: pwsh
-        run: |
-          $zip = Get-ChildItem -Path . -Filter "G-Creative_MOLO_S_VST3_Project*.zip" | Select-Object -First 1
-          if (-not $zip) { throw "Project ZIP was not found in repository root." }
-          Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force
-          $cmake = "GC_MOLO_S_VST3/CMakeLists.txt"
-          if (-not (Test-Path $cmake)) { throw "CMakeLists.txt missing after extraction." }
-
-          # JUCE CMake projects must explicitly generate JuceHeader.h when source files include it.
-          $text = Get-Content $cmake -Raw
-          if ($text -notmatch "GENERATE_JUCE_HEADER") {
-            $text = $text -replace '(juce_add_plugin\(GCcreativeMoloS|juce_add_plugin\(GCreativeMoloS)', '$1'
-            $text = $text.Replace("juce_add_plugin(GCreativeMoloS`n", "juce_add_plugin(GCreativeMoloS`n    GENERATE_JUCE_HEADER TRUE`n")
-            Set-Content -Path $cmake -Value $text -Encoding utf8
-          }
-
-          # Use explicit JUCE module headers; this project does not rely on JuceHeader.h.
-          $processorHeader = "GC_MOLO_S_VST3/Source/PluginProcessor.h"
-          $editorHeader = "GC_MOLO_S_VST3/Source/PluginEditor.h"
-          foreach ($header in @($processorHeader, $editorHeader)) {
-            $source = Get-Content $header -Raw
-            $source = $source.Replace('#include <JuceHeader.h>', "#include <juce_audio_utils/juce_audio_utils.h>`n#include <juce_dsp/juce_dsp.h>")
-            Set-Content -Path $header -Value $source -Encoding utf8
-          }
-
-          # Correct JUCE's generated artifact directory in the Inno Setup recipe.
-          $iss = "GC_MOLO_S_VST3/installer/GCreativeMoloS.iss"
-          $installer = Get-Content $iss -Raw
-          $installer = $installer.Replace('GC..._artefacts', 'GCreativeMoloS_artefacts')
-          Set-Content -Path $iss -Value $installer -Encoding utf8
-
-      - name: Convert instrument artwork to a real PNG
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade Pillow
-          @'
-          from PIL import Image
-          from pathlib import Path
-          p = Path("GC_MOLO_S_VST3/Resources/MoloInstrument.png")
-          with Image.open(p) as im:
-              im.convert("RGBA").save(p, format="PNG")
-          with Image.open(p) as check:
-              if check.format != "PNG":
-                  raise RuntimeError("Instrument artwork conversion failed")
-              print(f"Artwork ready: {check.format}, {check.size}")
-          '@ | python -
-
-      - name: Configure JUCE project
-        run: cmake -S GC_MOLO_S_VST3 -B GC_MOLO_S_VST3/build -A x64
+      - name: Configure G-Creative Auto Mix
+        run: cmake -S GC_AUTO_MIX -B build -A x64
 
       - name: Build VST3
-        run: cmake --build GC_MOLO_S_VST3/build --config Release --target GCreativeMoloS_VST3
+        run: cmake --build build --config Release --target GCreativeAutoMix_VST3
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
 
-      - name: Build installer
+      - name: Build G-Creative Auto Mix installer
         shell: cmd
-        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "GC_MOLO_S_VST3\installer\GCreativeMoloS.iss"'
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "GC_AUTO_MIX\installer\GCreativeAutoMix.iss"'
 
-      - name: Upload VST3 and installer
+      - name: Upload G-Creative Auto Mix VST3 and installer
         uses: actions/upload-artifact@v4
         with:
-          name: G-Creative-MOLO-S-Windows-Build
+          name: G-Creative-Auto-Mix-Windows-Installer
           path: |
-            GC_MOLO_S_VST3/build/GCreativeMoloS_artefacts/Release/VST3/G-Creative MOLO S.vst3
-            GC_MOLO_S_VST3/G-Creative_MOLO_S_Setup.exe
+            build/GCreativeAutoMix_artefacts/Release/VST3/G-CREATIVE AUTO MIX.vst3
+            GC_AUTO_MIX/installer/Output/G-Creative_Auto_Mix_Setup.exe
           if-no-files-found: error
