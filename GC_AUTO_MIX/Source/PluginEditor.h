@@ -1,0 +1,14 @@
+#pragma once
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+class GCreativeAutoMixAudioProcessorEditor final : public juce::AudioProcessorEditor
+{
+public:
+ explicit GCreativeAutoMixAudioProcessorEditor(GCreativeAutoMixAudioProcessor&);
+ void paint(juce::Graphics&) override;
+ void resized() override;
+private:
+ GCreativeAutoMixAudioProcessor& processor;
+ juce::GenericAudioProcessorEditor controls;
+ JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GCreativeAutoMixAudioProcessorEditor)
+};
