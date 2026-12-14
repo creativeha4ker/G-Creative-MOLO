@@ -10,6 +10,7 @@ public:
 private:
  GCreativeAutoMixAudioProcessor& processor;
  juce::GenericAudioProcessorEditor controls;
+ juce::ComboBox presetSelector;
  juce::TextButton loadMatchButton { "LOAD MATCH JSON" };
  juce::Label statusLabel;
  std::unique_ptr<juce::FileChooser> fileChooser;
