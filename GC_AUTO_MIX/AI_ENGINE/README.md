@@ -1,59 +1,60 @@
 # G-CREATIVE AUTO MIX — AI engine workspace
 
-## First implemented slice: WAV input preflight
+## CPU input validation
 
-The first two-file workflow check is available as `cpu_preflight.py`. It uses only the Python standard library and does not need CUDA, PyTorch, or an internet connection.
-
-From Windows Command Prompt:
+The WAV preflight utility checks file readability and basic format constraints using only Python's standard library:
 
 ```bat
 py cpu_preflight.py "C:\\Audio\\dry-vocal.wav" "C:\\Audio\\processed-reference.wav" --json
 ```
 
-Inputs must be uncompressed PCM WAV, mono or stereo, 16/24/32-bit, at least 16 kHz, and at least two seconds long. The two files must have the same sample rate and durations within 250 ms. This is an initial safety/format check, not waveform alignment or AI analysis.
+Both inputs must be uncompressed PCM WAV, mono or stereo, 16/24/32-bit, at least 16 kHz, and at least two seconds long. Different sample rates and durations are allowed at this stage: they are reported as advisories because the alignment stage resamples both files and trims their common region. This is not AI analysis.
 
+## CPU waveform alignment
 
-## Second implemented slice: CPU waveform alignment
-
-Install the small audio-analysis dependencies from this folder:
+Install dependencies from this folder:
 
 ```bat
 py -m pip install -r requirements-cpu.txt
 ```
 
-For two files from the **same performance/take**, run:
+For two files from the **same performance/take**:
 
 ```bat
 py align_pair.py "C:\\Audio\\dry-vocal.wav" "C:\\Audio\\processed-reference.wav" --output-dir aligned
 ```
 
-The script:
-- reads PCM/float WAV through SoundFile,
-- resamples both files to 44.1 kHz on CPU,
-- compares 20 ms RMS envelopes to estimate a coarse offset,
-- trims both files to the shared region,
-- writes 24-bit PCM WAV files and a JSON report including confidence.
+The script reads WAV through SoundFile, resamples to 44.1 kHz on CPU, compares 20 ms RMS envelopes to estimate a coarse offset, trims to the shared region, and writes 24-bit PCM WAV files plus a JSON report with confidence. Low-confidence matches are rejected unless explicitly overridden. Do not use it for unrelated performances. It does not time-stretch, denoise, or perform AI inference.
 
-If confidence is low, check that the files really are the same take before using
-`--force-low-confidence`. Do not use this alignment step for two unrelated
-performances: matching their envelopes cannot make different performances equivalent.
-The operation does not time-stretch, denoise, or perform AI inference.
+Then optionally validate the aligned output pair:
 
-SciPy's cross-correlation/lag concepts are used for signal alignment; see
-[the SciPy correlate documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.correlate.html).
+```bat
+py cpu_preflight.py "aligned\\dry_aligned_44100.wav" "aligned\\reference_aligned_44100.wav" --json
+```
+
+## Tests
+
+From this directory run:
+
+```bat
+py -m unittest discover -s tests -v
+```
+
+The synthetic tests cover lag direction and the WAV alignment output path. Passing synthetic tests does not replace validation with real vocals or a Windows VST3 build.
 
 ## Current honest status
 
-- The JUCE VST3 is still a conventional DSP processor.
-- The preflight utility validates input files; `align_pair.py` now estimates offset and trims a same-take dry/wet pair.
+- The JUCE VST3 is a conventional DSP processor (level control, filtering, compression, gate and de-essing).
+- WAV preflight and CPU same-take waveform alignment are implemented.
 - DiffVox ITO has not yet been ported to CPU or integrated.
-- The published ITO flow still requires prepared analysis/training assets; two WAV paths alone are not sufficient.
-- Do not display an “AI matched” status until a real inference run succeeds.
+- The published ITO flow requires prepared analysis/training assets; two WAV paths alone are insufficient.
+- No AI-generated reference-match result or VST3-to-analyzer bridge exists yet. Do not show an “AI matched” status until real inference succeeds.
 
-## Next engineering milestones
+## Remaining engineering milestones
 
-1. Validate alignment on real same-take dry/wet vocal pairs and tune confidence thresholds.
-2. Port DiffVox ITO and selected feature encoder to CPU; test on a short fixture.
-3. Produce a versioned effect-parameter JSON from a verified inference run.
-4. Add a companion-process bridge from the JUCE plugin to the analyzer.
-5. Map the resulting parameters into the real-time JUCE DSP chain and validate A/B level matching.
+1. Validate alignment on real same-take dry/wet pairs and tune confidence thresholds.
+2. Port DiffVox ITO and its feature encoder to CPU; run a short fixture.
+3. Produce a versioned effect-parameter JSON from verified inference.
+4. Add a companion-process bridge from JUCE to the analyzer.
+5. Map verified parameters into JUCE DSP and validate A/B level matching.
+6. Build and test the VST3 in FL Studio on Windows.
