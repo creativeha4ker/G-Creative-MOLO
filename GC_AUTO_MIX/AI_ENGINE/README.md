@@ -32,6 +32,33 @@ Then optionally validate the aligned output pair:
 py cpu_preflight.py "aligned\\dry_aligned_44100.wav" "aligned\\reference_aligned_44100.wav" --json
 ```
 
+## Automatic single-vocal analysis (heuristic, not AI)
+
+The offline analyzer now estimates conservative starting controls from one dry vocal WAV.
+It measures RMS/peak level, crest factor, a low-percentile frame noise estimate, and
+high-band energy. It writes a version-1 JSON preset without changing the source recording.
+
+Install the CPU dependencies, then run:
+
+```bat
+py -m pip install -r requirements-cpu.txt
+py analyze_vocal.py "C:\\Audio\\dry-vocal.wav" --output "C:\\Audio\\gcreative-auto-match.json"
+```
+
+In the VST3, choose **LOAD MATCH JSON** and select the generated file. The preset uses
+the exact six supported controls and can also be checked with:
+
+```bat
+py validate_match_json.py "C:\\Audio\\gcreative-auto-match.json"
+```
+
+This is deterministic heuristic signal analysis, not machine learning, not DiffVox
+reference matching, and not a substitute for listening. Its noise-floor and sibilance
+estimates are approximate; inspect the output metrics, audition at a conservative mix
+amount, and adjust controls by ear. A near-clipping warning means the recording should
+be repaired before processing. The analyzer does not denoise, tune pitch, separate
+instruments, or master a finished mix.
+
 ## Tests
 
 From this directory run:
