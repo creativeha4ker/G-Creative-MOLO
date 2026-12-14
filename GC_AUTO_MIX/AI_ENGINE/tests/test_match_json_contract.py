@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import unittest
 
+from validate_match_json import MatchJsonValidationError, validate_document
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "reference-match-v1.schema.json").read_text(encoding="utf-8"))
 EXAMPLE = json.loads((ROOT / "reference-match-example.json").read_text(encoding="utf-8"))
@@ -40,6 +42,38 @@ class MatchJsonContractTests(unittest.TestCase):
         for key, (minimum, maximum) in RANGES.items():
             self.assertEqual(schema_params[key]["minimum"], minimum)
             self.assertEqual(schema_params[key]["maximum"], maximum)
+
+
+    def test_validator_accepts_manual_fixture(self):
+        self.assertIs(validate_document(EXAMPLE), EXAMPLE)
+
+    def test_validator_rejects_string_version(self):
+        document = dict(EXAMPLE, schema_version="1")
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
+    def test_validator_rejects_boolean_parameter(self):
+        document = json.loads(json.dumps(EXAMPLE))
+        document["parameters"]["amount"] = True
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
+    def test_validator_rejects_out_of_range_parameter(self):
+        document = json.loads(json.dumps(EXAMPLE))
+        document["parameters"]["output"] = 99
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
+    def test_validator_rejects_unknown_parameter(self):
+        document = json.loads(json.dumps(EXAMPLE))
+        document["parameters"]["made_up"] = 0.5
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
+    def test_validator_rejects_unknown_root_key(self):
+        document = dict(EXAMPLE, extra="not allowed")
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
 
     def test_fixture_is_explicitly_not_ai_output(self):
         self.assertEqual(EXAMPLE["analysis"]["method"], "manual-test-fixture-not-ai")
