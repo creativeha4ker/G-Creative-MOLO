@@ -26,6 +26,7 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
     juce::AudioProcessorValueTreeState parameters;
+    bool loadMatchJson(const juce::File& file, juce::String& error);
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     std::array<float, 2> hpInput{}, hpOutput{}, highPrev{}, levelEnvelope{}, deEssEnvelope{};
