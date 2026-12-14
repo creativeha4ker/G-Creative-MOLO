@@ -62,6 +62,7 @@ def safe_peak_scaler(audio: torch.Tensor) -> torch.Tensor:
 
 def logp_y_given_x(y, mu, std):
     cos_dist = torch.arccos((y @ mu).clamp(-1.0 + 1e-6, 1.0 - 1e-6))
+    std = std.clamp_min(1e-6)
     return -0.5 * (cos_dist / std).pow(2) - 0.5 * math.log(2 * math.pi) - std.log()
 
 
@@ -504,7 +505,13 @@ def main():
         if args.save_pred:
             torchaudio.save(out_dir / "pred.wav", rendered.cpu(), sr)
 
-    weights = np.array(weights)
+    if not losses:
+        raise RuntimeError(
+            "No evaluation items produced a result. Check info.json, chunk duration, "
+            "audio activity, and the prepared analysis assets."
+        )
+
+    weights = np.array(weights, dtype=np.float64)
     weights = weights / weights.sum()
 
     print({k: np.array([l[k] for l in losses]) @ weights for k in losses[0].keys()})
