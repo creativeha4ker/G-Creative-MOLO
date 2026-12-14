@@ -18,28 +18,25 @@ jobs:
 
       - name: Extract project
         shell: pwsh
-        run: |
-          Expand-Archive -LiteralPath "G-Creative-Instrument-FX-Project-v3.zip" -DestinationPath "GC_INSTRUMENT_FX" -Force
+        run: Expand-Archive -LiteralPath "G-Creative-Instrument-FX-Project-v3.zip" -DestinationPath "GC_INSTRUMENT_FX" -Force
 
-      - name: Apply source compatibility fixes
+      - name: Patch known source issues
         shell: pwsh
         run: |
           @'
           from pathlib import Path
+          import re
           header = Path("GC_INSTRUMENT_FX/Source/PluginEditor.h")
-          text = header.read_text(encoding="utf-8")
-          text = text.replace("std::unique_ptr<juce::FileChooser> fileChooser;\\n    JUCE_DECLARE", "std::unique_ptr<juce::FileChooser> fileChooser;\n    JUCE_DECLARE")
-          header.write_text(text, encoding="utf-8")
+          s = header.read_text(encoding="utf-8")
+          s = s.replace(r"fileChooser;\n    JUCE_DECLARE", "fileChooser;\n    JUCE_DECLARE")
+          header.write_text(s, encoding="utf-8")
           processor = Path("GC_INSTRUMENT_FX/Source/PluginProcessor.cpp")
-          text = processor.read_text(encoding="utf-8")
-          old = """                voice->setAttackRate(a);
-                voice->setDecayRate(d);
-                voice->setSustainLevel(sustain);
-                voice->setReleaseRate(release);"""
-          new = """                voice->setEnvelopeParameters({ a, d, sustain, release });"""
-          if old not in text:
-              raise SystemExit("Expected sampler envelope code was not found; refusing an unsafe patch.")
-          processor.write_text(text.replace(old, new), encoding="utf-8")
+          s = processor.read_text(encoding="utf-8")
+          pattern = r"voice->setAttackRate\(a\);\s*voice->setDecayRate\(d\);\s*voice->setSustainLevel\(sustain\);\s*voice->setReleaseRate\(release\);"
+          s, count = re.subn(pattern, "voice->setEnvelopeParameters({ a, d, sustain, release });", s)
+          if count != 1:
+              raise SystemExit(f"Expected one sampler envelope block, found {count}.")
+          processor.write_text(s, encoding="utf-8")
           '@ | Set-Content -Path patch_sources.py -Encoding utf8
           python patch_sources.py
 
@@ -52,7 +49,6 @@ jobs:
       - name: Package VST3
         shell: pwsh
         run: |
-          $pluginPath = "GC_INSTRUMENT_FX/build/GC..._artefacts/Release/VST3"
           $actual = Get-ChildItem -Path "GC_INSTRUMENT_FX/build" -Directory -Recurse | Where-Object { $_.FullName -match "artefacts\\Release\\VST3$" } | Select-Object -First 1
           if (-not $actual) { throw "VST3 output folder was not found." }
           Compress-Archive -Path "$($actual.FullName)/*" -DestinationPath "G-Creative-Instrument-FX-Windows-VST3.zip" -Force
