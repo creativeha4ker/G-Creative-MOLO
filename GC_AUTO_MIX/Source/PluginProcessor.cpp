@@ -126,6 +126,14 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
         return false;
     }
 
+    // Keep untrusted match files bounded before parsing them on the message thread.
+    constexpr juce::int64 maxMatchFileBytes = 1024 * 1024;
+    if (file.getSize() <= 0 || file.getSize() > maxMatchFileBytes)
+    {
+        error = "Invalid match JSON file size. Expected a file between 1 byte and 1 MiB.";
+        return false;
+    }
+
     const auto document = juce::JSON::parse(file);
     const auto* root = document.getDynamicObject();
     if (root == nullptr)
