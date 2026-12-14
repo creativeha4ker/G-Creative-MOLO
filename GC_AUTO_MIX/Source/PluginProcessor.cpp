@@ -2,6 +2,59 @@
 #include "PluginEditor.h"
 #include <cmath>
 
+namespace
+{
+using BiquadCoefficients = std::array<float, 5>;
+
+BiquadCoefficients normaliseBiquad(float b0, float b1, float b2,
+                                  float a0, float a1, float a2) noexcept
+{
+    const float invA0 = 1.0f / a0;
+    return { b0 * invA0, b1 * invA0, b2 * invA0, a1 * invA0, a2 * invA0 };
+}
+
+BiquadCoefficients lowShelf(double sampleRate, float frequency, float gainDb) noexcept
+{
+    const float a = std::pow(10.0f, gainDb / 40.0f);
+    const float w = juce::MathConstants<float>::twoPi * frequency / static_cast<float>(sampleRate);
+    const float cs = std::cos(w), sn = std::sin(w);
+    constexpr float q = 0.70710678f;
+    const float alpha = sn / (2.0f * q);
+    const float beta = 2.0f * std::sqrt(a) * alpha;
+    return normaliseBiquad(a * ((a + 1.0f) - (a - 1.0f) * cs + beta),
+                           2.0f * a * ((a - 1.0f) - (a + 1.0f) * cs),
+                           a * ((a + 1.0f) - (a - 1.0f) * cs - beta),
+                           (a + 1.0f) + (a - 1.0f) * cs + beta,
+                           -2.0f * ((a - 1.0f) + (a + 1.0f) * cs),
+                           (a + 1.0f) + (a - 1.0f) * cs - beta);
+}
+
+BiquadCoefficients peakFilter(double sampleRate, float frequency, float gainDb) noexcept
+{
+    const float a = std::pow(10.0f, gainDb / 40.0f);
+    const float w = juce::MathConstants<float>::twoPi * frequency / static_cast<float>(sampleRate);
+    const float cs = std::cos(w), alpha = std::sin(w) / (2.0f * 0.8f);
+    return normaliseBiquad(1.0f + alpha * a, -2.0f * cs, 1.0f - alpha * a,
+                           1.0f + alpha / a, -2.0f * cs, 1.0f - alpha / a);
+}
+
+BiquadCoefficients highShelf(double sampleRate, float frequency, float gainDb) noexcept
+{
+    const float a = std::pow(10.0f, gainDb / 40.0f);
+    const float w = juce::MathConstants<float>::twoPi * frequency / static_cast<float>(sampleRate);
+    const float cs = std::cos(w), sn = std::sin(w);
+    constexpr float q = 0.70710678f;
+    const float alpha = sn / (2.0f * q);
+    const float beta = 2.0f * std::sqrt(a) * alpha;
+    return normaliseBiquad(a * ((a + 1.0f) + (a - 1.0f) * cs + beta),
+                           -2.0f * a * ((a - 1.0f) + (a + 1.0f) * cs),
+                           a * ((a + 1.0f) + (a - 1.0f) * cs - beta),
+                           (a + 1.0f) - (a - 1.0f) * cs + beta,
+                           2.0f * ((a - 1.0f) - (a + 1.0f) * cs),
+                           (a + 1.0f) - (a - 1.0f) * cs - beta);
+}
+}
+
 GCreativeAutoMixAudioProcessor::GCreativeAutoMixAudioProcessor()
  : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true)
    .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
@@ -28,12 +81,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout GCreativeAutoMixAudioProcess
 void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     sr = sampleRate;
-    const juce::dsp::ProcessSpec spec { sampleRate, static_cast<juce::uint32>(juce::jmax(1, samplesPerBlock)), 2 };
+    juce::ignoreUnused(samplesPerBlock);
     for (auto* filter : { &eqLow[0], &eqLow[1], &eqMid[0], &eqMid[1], &eqHigh[0], &eqHigh[1] })
-    {
-        filter->prepare(spec);
-        filter->reset();
-    }
+        filter->setIdentity();
     hpInput.fill(0.0f); hpOutput.fill(0.0f); essLowpass.fill(0.0f); levelEnvelope.fill(0.0f);
     deEssEnvelope.fill(0.0f); compressorEnvelope.fill(0.0f); autoGain = 1.0f; limiterGain = 1.0f;
 }
@@ -59,16 +109,12 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
     const float lowDb = parameters.getRawParameterValue("eq_low")->load();
     const float midDb = parameters.getRawParameterValue("eq_mid")->load();
     const float highDb = parameters.getRawParameterValue("eq_high")->load();
-    const auto lowCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, 120.0f, 0.707f, juce::Decibels::decibelsToGain(lowDb));
-    const auto midCoeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, 1200.0f, 0.8f, juce::Decibels::decibelsToGain(midDb));
-    const auto highCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, 8000.0f, 0.707f, juce::Decibels::decibelsToGain(highDb));
-    for (int c = 0; c < channels; ++c)
-    {
-        const auto k = static_cast<size_t>(c);
-        eqLow[k].coefficients = lowCoeffs;
-        eqMid[k].coefficients = midCoeffs;
-        eqHigh[k].coefficients = highCoeffs;
-    }
+    // Coefficients are plain stack values: no heap allocation or shared-pointer
+    // replacement occurs on the audio thread. Coefficients glide per sample.
+    const auto lowCoeffs = lowShelf(sr, 120.0f, lowDb);
+    const auto midCoeffs = peakFilter(sr, 1200.0f, midDb);
+    const auto highCoeffs = highShelf(sr, 8000.0f, highDb);
+    const float eqSmoothing = 1.0f - std::exp(-1.0f / (0.020f * static_cast<float>(sr)));
 
     // AUTO MIX off bypasses dynamics, but the manual EQ, output trim and safety limiter remain active.
     if (!enabled)
@@ -82,7 +128,7 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
             {
                 const auto k = static_cast<size_t>(c);
                 float x = b.getSample(c, i) * outGain;
-                x = eqHigh[k].processSample(eqMid[k].processSample(eqLow[k].processSample(x)));
+                x = eqHigh[k].process(eqMid[k].process(eqLow[k].process(x, lowCoeffs, eqSmoothing), midCoeffs, eqSmoothing), highCoeffs, eqSmoothing);
                 b.setSample(c, i, x);
                 peak = juce::jmax(peak, std::abs(x));
             }
@@ -159,7 +205,7 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
             const float processed = compressed * autoGain * gateGain;
             const float dry = b.getSample(c, i);
             float mixed = (dry * (1.0f - amount) + processed * amount) * outGain;
-            mixed = eqHigh[k].processSample(eqMid[k].processSample(eqLow[k].processSample(mixed)));
+            mixed = eqHigh[k].process(eqMid[k].process(mixed, lowCoeffs, eqSmoothing), midCoeffs, eqSmoothing), highCoeffs, eqSmoothing);
             b.setSample(c, i, mixed);
         }
 
