@@ -122,6 +122,19 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
         return false;
     }
 
+    // Reject unknown top-level keys so the plugin follows the versioned contract.
+    const auto& rootProperties = root->getProperties();
+    for (int i = 0; i < rootProperties.size(); ++i)
+    {
+        const auto key = rootProperties.getName(i).toString();
+        if (key != "schema_version" && key != "engine"
+            && key != "analysis" && key != "parameters")
+        {
+            error = "Unknown top-level match JSON key: " + key;
+            return false;
+        }
+    }
+
     const auto schemaVersion = root->getProperty("schema_version");
     const bool isNumericVersion = schemaVersion.isInt() || schemaVersion.isInt64();
     if (!isNumericVersion || static_cast<int>(schemaVersion) != 1)
