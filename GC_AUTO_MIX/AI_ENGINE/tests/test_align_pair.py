@@ -21,6 +21,27 @@ import align_pair  # noqa: E402
 
 
 class AlignmentTests(unittest.TestCase):
+    def test_cli_rejects_non_finite_or_out_of_range_thresholds(self):
+        invalid_cases = [
+            ("--min-confidence", "-0.1", "--max-lag-seconds", "1.0"),
+            ("--min-confidence", "1.1", "--max-lag-seconds", "1.0"),
+            ("--min-confidence", "nan", "--max-lag-seconds", "1.0"),
+            ("--min-confidence", "0.1", "--max-lag-seconds", "inf"),
+        ]
+        for confidence_flag, confidence, lag_flag, lag in invalid_cases:
+            with self.subTest(confidence=confidence, lag=lag):
+                argv = [
+                    "align_pair.py", "missing-dry.wav", "missing-reference.wav",
+                    confidence_flag, confidence, lag_flag, lag,
+                ]
+                captured = io.StringIO()
+                with patch.object(sys, "argv", argv), contextlib.redirect_stdout(captured):
+                    result = align_pair.main()
+                self.assertEqual(result, 2)
+                report = json.loads(captured.getvalue())
+                self.assertFalse(report["ok"])
+                self.assertIn("finite", report["error"])
+
     def test_positive_lag_means_reference_starts_later(self):
         rng = np.random.default_rng(2026)
         dry = rng.normal(size=300)
