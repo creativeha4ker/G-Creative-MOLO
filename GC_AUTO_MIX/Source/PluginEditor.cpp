@@ -10,6 +10,10 @@ GCreativeAutoMixAudioProcessorEditor::GCreativeAutoMixAudioProcessorEditor(GCrea
 
     loadMatchButton.onClick = [this]
     {
+        // Keep one asynchronous chooser alive at a time.
+        loadMatchButton.setEnabled(false);
+        statusLabel.setText("Choose a reference-match JSON file...", juce::dontSendNotification);
+
         fileChooser = std::make_unique<juce::FileChooser>(
             "Select G-Creative reference-match JSON",
             juce::File{},
@@ -23,15 +27,22 @@ GCreativeAutoMixAudioProcessorEditor::GCreativeAutoMixAudioProcessorEditor(GCrea
                 if (safeThis == nullptr)
                     return;
 
+                safeThis->loadMatchButton.setEnabled(true);
                 const auto selectedFile = chooser.getResult();
                 if (!selectedFile.existsAsFile())
+                {
+                    safeThis->statusLabel.setText(
+                        "No file selected. Current settings are unchanged.",
+                        juce::dontSendNotification);
                     return;
+                }
 
                 juce::String error;
                 if (safeThis->processor.loadMatchJson(selectedFile, error))
                     safeThis->statusLabel.setText("Reference match loaded.", juce::dontSendNotification);
                 else
                     safeThis->statusLabel.setText(error, juce::dontSendNotification);
+                safeThis->statusLabel.setTooltip(error);
             });
     };
 
