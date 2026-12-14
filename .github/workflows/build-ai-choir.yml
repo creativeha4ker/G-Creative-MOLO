@@ -24,4 +24,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: G-CREATIVE-AI-CHOIR-100-Windows-VST3
-          path: build/GC_GCreativeAIChoir100_artefacts/Release/VST3/
+          path: build/GCreativeAIChoir100_artefacts/Release/VST3/
