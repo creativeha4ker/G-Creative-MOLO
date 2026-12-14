@@ -105,6 +105,90 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
     }
 }
 
+
+bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce::String& error)
+{
+    if (!file.existsAsFile())
+    {
+        error = "The selected JSON file does not exist.";
+        return false;
+    }
+
+    const auto document = juce::JSON::parse(file);
+    const auto* root = document.getDynamicObject();
+    if (root == nullptr)
+    {
+        error = "Invalid JSON: expected a JSON object.";
+        return false;
+    }
+
+    if (document.getProperty("schema_version", juce::var()).toString() != "1")
+    {
+        error = "Unsupported match JSON schema_version. Expected version 1.";
+        return false;
+    }
+
+    if (document.getProperty("engine", juce::var()).toString() != "gcreative.reference-match")
+    {
+        error = "This file was not created by the G-Creative reference-match engine.";
+        return false;
+    }
+
+    const auto values = document.getProperty("parameters", juce::var());
+    const auto* parameterObject = values.getDynamicObject();
+    if (parameterObject == nullptr)
+    {
+        error = "Invalid JSON: the parameters field must be an object.";
+        return false;
+    }
+
+    const juce::StringArray requiredIds {
+        "amount", "target", "compression", "gate", "deess", "output"
+    };
+
+    struct PendingValue
+    {
+        juce::RangedAudioParameter* parameter = nullptr;
+        float normalised = 0.0f;
+    };
+    juce::Array<PendingValue> pending;
+
+    // Validate every value before changing any host parameter.
+    for (const auto& id : requiredIds)
+    {
+        const auto value = parameterObject->getProperty(id);
+        if (value.isVoid() || (!value.isDouble() && !value.isInt() && !value.isInt64()))
+        {
+            error = "Missing or non-numeric parameter: " + id;
+            return false;
+        }
+
+        const double numericValue = static_cast<double>(value);
+        if (!std::isfinite(numericValue))
+        {
+            error = "Non-finite parameter value: " + id;
+            return false;
+        }
+
+        auto* parameter = parameters.getParameter(id);
+        if (parameter == nullptr)
+        {
+            error = "Plugin parameter is unavailable: " + id;
+            return false;
+        }
+
+        const auto legalValue = parameter->getNormalisableRange().snapToLegalValue(
+            static_cast<float>(numericValue));
+        pending.add({ parameter, parameter->convertTo0to1(legalValue) });
+    }
+
+    for (const auto& item : pending)
+        item.parameter->setValueNotifyingHost(item.normalised);
+
+    error.clear();
+    return true;
+}
+
 juce::AudioProcessorEditor* GCreativeAutoMixAudioProcessor::createEditor()
 { return new GCreativeAutoMixAudioProcessorEditor(*this); }
 
