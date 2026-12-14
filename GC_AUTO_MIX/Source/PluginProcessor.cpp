@@ -26,7 +26,7 @@ void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int)
 {
     sr = sampleRate;
     hpInput.fill(0.0f); hpOutput.fill(0.0f); essLowpass.fill(0.0f); levelEnvelope.fill(0.0f);
-    deEssEnvelope.fill(0.0f); compressorEnvelope.fill(0.0f); autoGain = 1.0f;
+    deEssEnvelope.fill(0.0f); compressorEnvelope.fill(0.0f); autoGain = 1.0f; limiterGain = 1.0f;
 }
 
 bool GCreativeAutoMixAudioProcessor::isBusesLayoutSupported(const BusesLayout& l) const
@@ -114,6 +114,21 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
             const float dry = b.getSample(c, i);
             b.setSample(c, i, dry * (1.0f - amount) + processed * amount);
         }
+
+        // Linked stereo sample-peak safety limiter at -1 dBFS. The gain reduction
+        // attacks immediately and releases smoothly to avoid abrupt recovery.
+        float peak = 0.0f;
+        for (int c = 0; c < channels; ++c)
+            peak = juce::jmax(peak, std::abs(b.getSample(c, i)));
+        constexpr float ceiling = 0.89125094f; // -1 dBFS
+        const float wantedLimiterGain = peak > ceiling ? ceiling / peak : 1.0f;
+        const float limiterRelease = std::exp(-1.0f / (0.05f * static_cast<float>(sr)));
+        if (wantedLimiterGain < limiterGain)
+            limiterGain = wantedLimiterGain;
+        else
+            limiterGain = limiterRelease * limiterGain + (1.0f - limiterRelease) * wantedLimiterGain;
+        for (int c = 0; c < channels; ++c)
+            b.setSample(c, i, b.getSample(c, i) * limiterGain);
     }
 }
 
