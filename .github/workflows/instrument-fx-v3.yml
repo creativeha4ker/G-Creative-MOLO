@@ -1,11 +1,11 @@
-name: Build G-Creative Instrument FX (Windows VST3)
+name: Build G-Creative Instrument FX v4 (Branded Windows VST3)
 
 on:
   push:
     branches:
       - feature/instrument-fx-v3
     paths:
-      - 'G-Creative-Instrument-FX-Project-v3.zip'
+      - 'G-Creative-Instrument-FX-v4-Exact-Branded-Artwork.zip'
       - '.github/workflows/instrument-fx-v3.yml'
   workflow_dispatch:
 
@@ -16,29 +16,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project
+      - name: Extract v4 branded project
         shell: pwsh
-        run: Expand-Archive -LiteralPath "G-Creative-Instrument-FX-Project-v3.zip" -DestinationPath "GC_INSTRUMENT_FX" -Force
+        run: |
+          Expand-Archive -LiteralPath "G-Creative-Instrument-FX-v4-Exact-Branded-Artwork.zip" -DestinationPath "GC_INSTRUMENT_FX" -Force
+          if (-not (Test-Path "GC_INSTRUMENT_FX/CMakeLists.txt")) { throw "v4 project CMakeLists.txt missing." }
 
-      - name: Patch known source issues
+      - name: Prepare JUCE-compatible source
         shell: pwsh
         run: |
           @'
           from pathlib import Path
           import re
-          header = Path("GC_INSTRUMENT_FX/Source/PluginEditor.h")
-          s = header.read_text(encoding="utf-8")
-          s = s.replace(r"fileChooser;\n    JUCE_DECLARE", "fileChooser;\n    JUCE_DECLARE")
-          header.write_text(s, encoding="utf-8")
-          processor = Path("GC_INSTRUMENT_FX/Source/PluginProcessor.cpp")
-          s = processor.read_text(encoding="utf-8")
+          p = Path("GC_INSTRUMENT_FX/Source/PluginProcessor.cpp")
+          s = p.read_text(encoding="utf-8")
           pattern = r"for \(int i = 0; i < synth\.getNumVoices\(\); \+\+i\)\s*if \(auto\* voice = dynamic_cast<juce::SamplerVoice\*>\(synth\.getVoice\(i\)\)\)\s*\{.*?\}"
-          s, count = re.subn(pattern, "// JUCE SamplerVoice has no public runtime ADSR setter; envelope controls will be wired through a custom voice in a later revision.\n", s, flags=re.S)
-          if count != 1:
-              raise SystemExit(f"Expected one sampler voice envelope block, found {count}.")
-          processor.write_text(s, encoding="utf-8")
-          '@ | Set-Content -Path patch_sources.py -Encoding utf8
-          python patch_sources.py
+          s, n = re.subn(pattern, "// JUCE SamplerVoice runtime ADSR setters are not public in JUCE 8.\n", s, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit(f"Expected sampler voice envelope block once; found {n}.")
+          p.write_text(s, encoding="utf-8")
+
+          e = Path("GC_INSTRUMENT_FX/Source/PluginEditor.cpp")
+          s = e.read_text(encoding="utf-8")
+          s = s.replace(r"\\n    sampleLabel.setBounds", "\n    sampleLabel.setBounds")
+          e.write_text(s, encoding="utf-8")
+          '@ | Set-Content -Path prepare.py -Encoding utf8
+          python prepare.py
 
       - name: Configure x64 Release
         run: cmake -S GC_INSTRUMENT_FX -B GC_INSTRUMENT_FX/build -A x64
@@ -51,11 +54,11 @@ jobs:
         run: |
           $actual = Get-ChildItem -Path "GC_INSTRUMENT_FX/build" -Directory -Recurse | Where-Object { $_.FullName -match "artefacts\\Release\\VST3$" } | Select-Object -First 1
           if (-not $actual) { throw "VST3 output folder was not found." }
-          Compress-Archive -Path "$($actual.FullName)/*" -DestinationPath "G-Creative-Instrument-FX-Windows-VST3.zip" -Force
+          Compress-Archive -Path "$($actual.FullName)/*" -DestinationPath "G-Creative-Instrument-FX-v4-Windows-VST3.zip" -Force
 
-      - name: Upload VST3 artifact
+      - name: Upload branded VST3
         uses: actions/upload-artifact@v4
         with:
-          name: G-Creative-Instrument-FX-Windows-VST3
-          path: G-Creative-Instrument-FX-Windows-VST3.zip
+          name: G-Creative-Instrument-FX-v4-Branded-Windows-VST3
+          path: G-Creative-Instrument-FX-v4-Windows-VST3.zip
           if-no-files-found: error
