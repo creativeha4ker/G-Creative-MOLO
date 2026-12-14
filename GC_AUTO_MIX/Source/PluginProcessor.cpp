@@ -398,9 +398,26 @@ juce::AudioProcessorEditor* GCreativeAutoMixAudioProcessor::createEditor()
 { return new GCreativeAutoMixAudioProcessorEditor(*this); }
 
 void GCreativeAutoMixAudioProcessor::getStateInformation(juce::MemoryBlock& d)
-{ if (auto s = parameters.copyState(); auto x = s.createXml()) copyXmlToBinary(*x, d); }
+{
+    auto state = parameters.copyState();
+    state.setProperty("selectedPresetId", selectedPresetId.load(), nullptr);
+    if (auto xml = state.createXml())
+        copyXmlToBinary(*xml, d);
+}
+
 void GCreativeAutoMixAudioProcessor::setStateInformation(const void* d, int size)
-{ if (auto x = getXmlFromBinary(d, size)) if (x->hasTagName(parameters.state.getType())) parameters.replaceState(juce::ValueTree::fromXml(*x)); }
+{
+    if (auto xml = getXmlFromBinary(d, size))
+    {
+        if (xml->hasTagName(parameters.state.getType()))
+        {
+            auto state = juce::ValueTree::fromXml(*xml);
+            const int restoredPreset = static_cast<int>(state.getProperty("selectedPresetId", 1));
+            selectedPresetId.store(juce::jlimit(1, 4, restoredPreset));
+            parameters.replaceState(state);
+        }
+    }
+}
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 { return new GCreativeAutoMixAudioProcessor(); }
