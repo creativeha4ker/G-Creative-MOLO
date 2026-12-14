@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "engine": "gcreative.reference-match",
+  "analysis": {
+    "method": "curated-starter-preset-v1",
+    "confidence": 0.35
+  },
+  "parameters": {
+    "amount": 0.58,
+    "target": -20,
+    "compression": 2.2,
+    "gate": 0.05,
+    "deess": 0.22,
+    "output": -2
+  }
+}
