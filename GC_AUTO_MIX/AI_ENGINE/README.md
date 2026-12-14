@@ -123,8 +123,9 @@ and out-of-range values, validates all six supported parameter values before app
 of them, and then notifies the host so the DAW can record the parameter changes.
 
 The DSP currently uses block RMS (not LUFS) to estimate an automatic level target, a
-75 Hz high-pass filter, a smoothed broadband compressor, a level-dependent gate, and a
-5.5 kHz high-frequency detector for de-essing. The de-esser and gain smoothing are
+75 Hz high-pass filter, a broadband compressor with smoothed attack/release detection,
+a level-dependent gate, and a 5.5 kHz high-frequency detector with separate attack/release
+smoothing for de-essing. The de-esser and gain smoothing are
 heuristic DSP controls, not a trained vocal-reference model. Always audition at a
 conservative wet amount and check for consonant loss, pumping, and noise-gate chatter.
 
