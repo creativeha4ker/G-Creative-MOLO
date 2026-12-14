@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <array>
+#include <atomic>
 #include <juce_dsp/juce_dsp.h>
 
 class GCreativeAutoMixAudioProcessor final : public juce::AudioProcessor
@@ -28,8 +29,11 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
     juce::AudioProcessorValueTreeState parameters;
     bool loadMatchJson(const juce::File& file, juce::String& error);
+    int getSelectedPresetId() const noexcept { return selectedPresetId.load(); }
+    void setSelectedPresetId(int id) noexcept { selectedPresetId.store(juce::jlimit(1, 4, id)); }
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    std::atomic<int> selectedPresetId { 1 };
     std::array<float, 2> hpInput{}, hpOutput{}, essLowpass{}, levelEnvelope{}, deEssEnvelope{}, compressorEnvelope{};
     float autoGain = 1.0f;
     float limiterGain = 1.0f;
