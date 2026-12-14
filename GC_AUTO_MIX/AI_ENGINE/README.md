@@ -121,6 +121,7 @@ The JUCE plugin now has a **Load Match JSON** control. It accepts schema version
 with engine identifier `gcreative.reference-match`, rejects unknown root/parameter keys
 and out-of-range values, validates all six supported parameter values before applying any
 of them, and then notifies the host so the DAW can record the parameter changes.
+The importer rejects empty files and files larger than 1 MiB before parsing.
 
 The DSP currently uses block RMS (not LUFS) to estimate an automatic level target, a
 75 Hz high-pass filter, a broadband compressor with smoothed attack/release detection,
