@@ -25,7 +25,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout GCreativeAutoMixAudioProcess
 void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int)
 {
     sr = sampleRate;
-    hpInput.fill(0.0f); hpOutput.fill(0.0f); detector.fill(0.0f);
+    hpInput.fill(0.0f); hpOutput.fill(0.0f); highPrev.fill(0.0f); levelEnvelope.fill(0.0f);
     deEssEnvelope.fill(0.0f); autoGain = 1.0f;
 }
 
@@ -76,19 +76,19 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
             const float hp = hpAlpha * (hpOutput[k] + x - hpInput[k]);
             hpInput[k] = x; hpOutput[k] = hp;
             // Fast high-frequency detector for adjustable de-essing.
-            const float high = hp - detector[k];
-            detector[k] = hp;
+            const float high = hp - highPrev[k];
+            highPrev[k] = hp;
             const float essLevel = std::abs(high);
             deEssEnvelope[k] = essA * deEssEnvelope[k] + (1.0f - essA) * essLevel;
             const float essReduction = juce::jlimit(0.0f, 0.65f, (deEssEnvelope[k] - 0.018f) * 7.0f) * deEss;
             x = hp - high * essReduction;
 
             const float level = std::abs(x);
-            const float coeff = level > detector[k] ? envA : releaseA;
-            detector[k] = coeff * detector[k] + (1.0f - coeff) * level;
+            const float coeff = level > levelEnvelope[k] ? envA : releaseA;
+            levelEnvelope[k] = coeff * levelEnvelope[k] + (1.0f - coeff) * level;
             float gateGain = 1.0f;
-            if (gate > 0.001f && detector[k] < gateFloor)
-                gateGain = juce::jlimit(0.12f, 1.0f, detector[k] / juce::jmax(1.0e-5f, gateFloor));
+            if (gate > 0.001f && levelEnvelope[k] < gateFloor)
+                gateGain = juce::jlimit(0.12f, 1.0f, levelEnvelope[k] / juce::jmax(1.0e-5f, gateFloor));
 
             float compressed = x;
             const float effective = std::abs(compressed * autoGain);
