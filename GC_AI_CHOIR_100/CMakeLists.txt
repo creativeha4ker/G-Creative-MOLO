@@ -30,6 +30,8 @@ juce_add_plugin(GCreativeAIChoir100
     VST3_CATEGORIES Fx
 )
 
+juce_generate_juce_header(GCreativeAIChoir100)
+
 target_sources(GCreativeAIChoir100 PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
