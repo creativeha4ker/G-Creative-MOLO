@@ -1,0 +1,117 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+GCreativeAutoMixAudioProcessor::GCreativeAutoMixAudioProcessor()
+ : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true)
+   .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+   parameters(*this, nullptr, "AUTO_MIX_STATE", createParameterLayout()) {}
+
+juce::AudioProcessorValueTreeState::ParameterLayout GCreativeAutoMixAudioProcessor::createParameterLayout()
+{
+    using F = juce::AudioParameterFloat;
+    using B = juce::AudioParameterBool;
+    juce::AudioProcessorValueTreeState::ParameterLayout p;
+    p.add(std::make_unique<B>("auto", "AUTO MIX", true));
+    p.add(std::make_unique<F>("amount", "Mix Amount", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.75f));
+    p.add(std::make_unique<F>("target", "Target Level", juce::NormalisableRange<float>(-24.0f, -12.0f, 0.1f), -18.0f));
+    p.add(std::make_unique<F>("compression", "Compression", juce::NormalisableRange<float>(1.0f, 6.0f, 0.1f), 3.0f));
+    p.add(std::make_unique<F>("gate", "Noise Gate", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.15f));
+    p.add(std::make_unique<F>("deess", "De-Esser", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.35f));
+    p.add(std::make_unique<F>("output", "Output", juce::NormalisableRange<float>(-12.0f, 6.0f, 0.1f), 0.0f));
+    return p;
+}
+
+void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int)
+{
+    sr = sampleRate;
+    hpInput.fill(0.0f); hpOutput.fill(0.0f); detector.fill(0.0f);
+    deEssEnvelope.fill(0.0f); autoGain = 1.0f;
+}
+
+bool GCreativeAutoMixAudioProcessor::isBusesLayoutSupported(const BusesLayout& l) const
+{
+    const auto in = l.getMainInputChannelSet(), out = l.getMainOutputChannelSet();
+    return (in == out) && (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo());
+}
+
+void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals guard;
+    const int channels = juce::jmin(2, b.getNumChannels());
+    const int n = b.getNumSamples();
+    const bool enabled = parameters.getRawParameterValue("auto")->load() > 0.5f;
+    const float amount = parameters.getRawParameterValue("amount")->load();
+    const float targetDb = parameters.getRawParameterValue("target")->load();
+    const float ratio = parameters.getRawParameterValue("compression")->load();
+    const float gate = parameters.getRawParameterValue("gate")->load();
+    const float deEss = parameters.getRawParameterValue("deess")->load();
+    const float outGain = juce::Decibels::decibelsToGain(parameters.getRawParameterValue("output")->load());
+    if (!enabled) { b.applyGain(outGain); return; }
+
+    double sumSq = 0.0;
+    for (int c = 0; c < channels; ++c)
+        for (int i = 0; i < n; ++i) { const float x = b.getSample(c, i); sumSq += x * x; }
+    const float rms = std::sqrt(static_cast<float>(sumSq / juce::jmax(1, channels * n)));
+    const float target = juce::Decibels::decibelsToGain(targetDb);
+    const float wantedGain = rms > 1.0e-5f ? juce::jlimit(0.25f, 4.0f, target / rms) : 1.0f;
+    const float blockSmooth = 1.0f - std::exp(-static_cast<float>(n) / static_cast<float>(sr * 0.35));
+    autoGain += (wantedGain - autoGain) * blockSmooth;
+
+    const float hpAlpha = std::exp(-2.0f * juce::MathConstants<float>::pi * 75.0f / static_cast<float>(sr));
+    const float envA = std::exp(-1.0f / (0.012f * static_cast<float>(sr)));
+    const float releaseA = std::exp(-1.0f / (0.11f * static_cast<float>(sr)));
+    const float essA = std::exp(-1.0f / (0.004f * static_cast<float>(sr)));
+    const float gateFloor = juce::Decibels::decibelsToGain(-55.0f + gate * 25.0f);
+    const float threshold = juce::Decibels::decibelsToGain(-20.0f);
+    const float compAmount = juce::jlimit(0.0f, 1.0f, amount);
+
+    for (int i = 0; i < n; ++i)
+    {
+        for (int c = 0; c < channels; ++c)
+        {
+            const auto k = static_cast<size_t>(c);
+            float x = b.getSample(c, i);
+            // Gentle 75 Hz high-pass to reduce rumble.
+            const float hp = hpAlpha * (hpOutput[k] + x - hpInput[k]);
+            hpInput[k] = x; hpOutput[k] = hp;
+            // Fast high-frequency detector for adjustable de-essing.
+            const float high = hp - detector[k];
+            detector[k] = hp;
+            const float essLevel = std::abs(high);
+            deEssEnvelope[k] = essA * deEssEnvelope[k] + (1.0f - essA) * essLevel;
+            const float essReduction = juce::jlimit(0.0f, 0.65f, (deEssEnvelope[k] - 0.018f) * 7.0f) * deEss;
+            x = hp - high * essReduction;
+
+            const float level = std::abs(x);
+            const float coeff = level > detector[k] ? envA : releaseA;
+            detector[k] = coeff * detector[k] + (1.0f - coeff) * level;
+            float gateGain = 1.0f;
+            if (gate > 0.001f && detector[k] < gateFloor)
+                gateGain = juce::jlimit(0.12f, 1.0f, detector[k] / juce::jmax(1.0e-5f, gateFloor));
+
+            float compressed = x;
+            const float effective = std::abs(compressed * autoGain);
+            if (effective > threshold)
+            {
+                const float overDb = juce::Decibels::gainToDecibels(effective / threshold);
+                const float reductionDb = overDb * (1.0f - 1.0f / ratio);
+                compressed *= juce::Decibels::decibelsToGain(-reductionDb * compAmount);
+            }
+            const float processed = compressed * autoGain * gateGain * outGain;
+            const float dry = b.getSample(c, i);
+            b.setSample(c, i, dry * (1.0f - amount) + processed * amount);
+        }
+    }
+}
+
+juce::AudioProcessorEditor* GCreativeAutoMixAudioProcessor::createEditor()
+{ return new GCreativeAutoMixAudioProcessorEditor(*this); }
+
+void GCreativeAutoMixAudioProcessor::getStateInformation(juce::MemoryBlock& d)
+{ if (auto s = parameters.copyState(); auto x = s.createXml()) copyXmlToBinary(*x, d); }
+void GCreativeAutoMixAudioProcessor::setStateInformation(const void* d, int size)
+{ if (auto x = getXmlFromBinary(d, size)) if (x->hasTagName(parameters.state.getType())) parameters.replaceState(juce::ValueTree::fromXml(*x)); }
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{ return new GCreativeAutoMixAudioProcessor(); }
