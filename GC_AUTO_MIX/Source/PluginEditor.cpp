@@ -10,12 +10,13 @@ GCreativeAutoMixAudioProcessorEditor::GCreativeAutoMixAudioProcessorEditor(GCrea
     presetSelector.addItem("Gospel Vocal", 2);
     presetSelector.addItem("Hausa Afro Vocal", 3);
     presetSelector.addItem("Choir Vocal", 4);
-    presetSelector.setSelectedId(1, juce::dontSendNotification);
+    presetSelector.setSelectedId(processor.getSelectedPresetId(), juce::dontSendNotification);
     presetSelector.onChange = [this]
     {
         struct PresetValues { float amount, target, compression, gate, deess, output, low, mid, high; };
         PresetValues values{};
         const int selected = presetSelector.getSelectedId();
+        processor.setSelectedPresetId(selected);
         if (selected == 2) values = { 0.72f, -18.0f, 3.0f, 0.12f, 0.32f, -1.0f, -1.0f, 0.8f, 1.0f };
         else if (selected == 3) values = { 0.68f, -18.0f, 2.6f, 0.08f, 0.28f, -1.0f, 0.8f, 0.4f, 0.8f };
         else if (selected == 4) values = { 0.58f, -20.0f, 2.2f, 0.05f, 0.22f, -2.0f, -0.8f, 0.5f, -0.5f };
