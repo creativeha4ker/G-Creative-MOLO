@@ -84,3 +84,19 @@ Static checks for the local port are included in `tests/test_diffvox_cpu_port.py
 ```bat
 py -m unittest discover -s tests -v
 ```
+
+## VST3 match-JSON import bridge
+
+The JUCE plugin now has a **Load Match JSON** control. It accepts only schema version 1
+with engine identifier `gcreative.reference-match`, validates all six supported parameter
+values before applying any of them, and then notifies the host so the DAW can record the
+parameter changes.
+
+Contract:
+- `reference-match-v1.schema.json` — versioned JSON schema and supported parameter ranges.
+- `reference-match-example.json` — manual test fixture only; its metadata explicitly says it is not AI output.
+
+Supported parameter mapping is currently limited to `amount`, `target`, `compression`,
+`gate`, `deess`, and `output`. The plugin clamps imported values to its JUCE parameter
+ranges. The file picker/import path is implemented, but the AI analyzer does not yet produce
+this JSON automatically; there is no companion-process bridge yet.
