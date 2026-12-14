@@ -1,0 +1,38 @@
+name: Windows VST3 and CPU analyzer checks
+
+on:
+  push:
+    branches: [feature/g-creative-auto-mix]
+    paths:
+      - "GC_AUTO_MIX/**"
+      - ".github/workflows/windows-vst3.yml"
+  pull_request:
+    branches: [feature/g-creative-auto-mix]
+    paths:
+      - "GC_AUTO_MIX/**"
+      - ".github/workflows/windows-vst3.yml"
+  workflow_dispatch:
+
+jobs:
+  cpu-analyzer-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU alignment dependencies
+        run: python -m pip install -r GC_AUTO_MIX/AI_ENGINE/requirements-cpu.txt
+      - name: Run synthetic alignment tests
+        working-directory: GC_AUTO_MIX/AI_ENGINE
+        run: python -m unittest discover -s tests -v
+
+  build-vst3:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-cmake@v3
+      - name: Configure JUCE plugin
+        run: cmake -S GC_AUTO_MIX -B build -A x64
+      - name: Build VST3
+        run: cmake --build build --config Release --target GCreativeAutoMix_VST3
