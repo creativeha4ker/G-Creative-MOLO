@@ -49,7 +49,7 @@ jobs:
           ]:
               q = Path("GC_INSTRUMENT_FX/Source") / name
               t = q.read_text(encoding="utf-8")
-              t = t.replace(r"\\n", "\\n")
+              t = t.replace(r"\n", "\n")
               q.write_text(t, encoding="utf-8")
           '@ | Set-Content -Path prepare.py -Encoding utf8
           python prepare.py
