@@ -27,7 +27,7 @@ The `Presets/` folder contains three conservative version-1 match JSON starting 
 - `Hausa_Afro_Vocal_v1.json` — lead vocal starting point for Hausa Afro arrangements
 - `Choir_Vocal_v1.json` — gentler starting point for choir sections
 
-To use one, open the VST3 in FL Studio and click **LOAD MATCH JSON**, then select the preset file. These presets set the six version-1 dynamics/level controls only; they do not set the three EQ bands. They are starting points, not automatic genre detection or guaranteed mix settings. Adjust by listening to the actual recording and check the output level.
+To use one, open the VST3 in FL Studio and click **LOAD MATCH JSON**, then select the preset file. Use **SAVE MATCH JSON** to export the current six version-1 mix controls as a portable JSON file that can be loaded into another session or shared. These presets set the six version-1 dynamics/level controls only; they do not set the three EQ bands. They are starting points, not automatic genre detection or guaranteed mix settings. Adjust by listening to the actual recording and check the output level.
 
 ## Built-in plugin presets
 The plugin editor includes a preset selector for **Gospel Vocal**, **Hausa Afro Vocal**, and **Choir Vocal**. Selecting a built-in preset updates the six version-1 mix controls and the three EQ bands. These are conservative starting points, not genre detection or guaranteed final settings. Always audition the vocal in the full arrangement and adjust to taste.
