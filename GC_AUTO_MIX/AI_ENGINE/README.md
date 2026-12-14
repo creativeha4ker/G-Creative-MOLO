@@ -46,18 +46,23 @@ The synthetic tests cover lag direction, a non-periodic delayed WAV fixture, exa
 
 - The JUCE VST3 is a conventional DSP processor (level control, filtering, compression, gate and de-essing).
 - WAV preflight and CPU same-take waveform alignment are implemented.
-- DiffVox ITO has not yet been ported to CPU or integrated.
-- The published ITO flow requires prepared analysis/training assets; two WAV paths alone are insufficient.
-- No AI-generated reference-match result or VST3-to-analyzer bridge exists yet. Do not show an “AI matched” status until real inference succeeds.
+- A first source-level CPU-device adaptation of DiffVox ITO exists in `diffvox_cpu/ito_cpu.py`; it is experimental and has not passed an end-to-end run with the required upstream assets.
+- The plugin can import a manually supplied version-1 JSON file, but no verified AI inference result is currently converted into that schema.
+- There is no companion-process bridge from the plugin to the Python analyzer yet.
+- No Windows VST3 build or FL Studio session has been verified in this project status.
 
-## Remaining engineering milestones
+## Integration blocker: DiffVox output is not the plugin JSON
 
-1. Validate alignment on real same-take dry/wet pairs and tune confidence thresholds.
-2. Port DiffVox ITO and its feature encoder to CPU; run a short fixture.
-3. Produce a versioned effect-parameter JSON from verified inference.
-4. Add a companion-process bridge from JUCE to the analyzer.
-5. Map verified parameters into JUCE DSP and validate A/B level matching.
-6. Build and test the VST3 in FL Studio on Windows.
+The ITO entry point consumes prepared evaluation and training analysis directories. For each evaluation item it writes a PyTorch tensor named `pred_param.pth` plus `meta.yaml` and metrics. The tensor is a vector in the trained FX model's parameter space; it is **not** the six scalar controls exposed by this plugin.
+
+Do not copy, truncate, average, or rescale that tensor into `amount`, `target`, `compression`, `gate`, `deess`, and `output`. A valid adapter requires the selected FX model's parameter names, shapes, units, and an explicit DSP-equivalence calibration against this plugin. Until that calibration exists, an AI-generated JSON file would be misleading.
+
+The safe next integration sequence is:
+1. Run ITO against a complete, compatible DiffVox model and prepared analysis bundle.
+2. Inspect the exact FX config and `pred_param.pth` vector layout.
+3. Identify which model parameters correspond to the plugin's six controls (if any).
+4. Calibrate the mapping using rendered test signals and objective measurements.
+5. Only then write the version-1 JSON and connect a companion process to JUCE.
 
 ## DiffVox CPU ITO port (experimental)
 
