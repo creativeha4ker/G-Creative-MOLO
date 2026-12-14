@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 ENGINE = "gcreative.reference-match"
+MAX_MATCH_FILE_BYTES = 1024 * 1024
 PARAMETER_RANGES = {
     "amount": (0.0, 1.0),
     "target": (-24.0, -12.0),
@@ -80,6 +81,21 @@ def validate_document(document: Any) -> dict[str, Any]:
     return document
 
 
+def load_document(path: Path) -> dict[str, Any]:
+    """Read and validate a bounded match file before parsing its JSON."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        raise
+    if size <= 0 or size > MAX_MATCH_FILE_BYTES:
+        raise MatchJsonValidationError(
+            f"Match JSON file must be between 1 byte and {MAX_MATCH_FILE_BYTES} bytes."
+        )
+    with path.open("r", encoding="utf-8") as handle:
+        document = json.load(handle)
+    return validate_document(document)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Validate a G-Creative v1 match JSON file before importing it into the VST3."
@@ -87,9 +103,7 @@ def main() -> int:
     parser.add_argument("match_json", type=Path, help="Path to the match JSON file")
     args = parser.parse_args()
     try:
-        with args.match_json.open("r", encoding="utf-8") as handle:
-            document = json.load(handle)
-        validate_document(document)
+        load_document(args.match_json)
     except (OSError, json.JSONDecodeError, MatchJsonValidationError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 2
