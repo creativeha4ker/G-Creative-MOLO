@@ -18,5 +18,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: G-CREATIVE-AUTO-MIX-Windows-VST3
-          path: build/GC_AutoMix_artefacts/Release/VST3/
+          path: build/GCreativeAutoMix_artefacts/Release/VST3/
           if-no-files-found: error
