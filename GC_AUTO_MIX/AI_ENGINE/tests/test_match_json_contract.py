@@ -81,6 +81,23 @@ class MatchJsonContractTests(unittest.TestCase):
         with self.assertRaises(MatchJsonValidationError):
             validate_document(document)
 
+    def test_validator_rejects_non_object_analysis(self):
+        document = dict(EXAMPLE, analysis="not-an-object")
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
+    def test_validator_rejects_low_analysis_sample_rate(self):
+        document = json.loads(json.dumps(EXAMPLE))
+        document["analysis"]["sample_rate"] = 8000
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
+    def test_validator_rejects_boolean_analysis_confidence(self):
+        document = json.loads(json.dumps(EXAMPLE))
+        document["analysis"]["confidence"] = True
+        with self.assertRaises(MatchJsonValidationError):
+            validate_document(document)
+
     def test_fixture_is_explicitly_not_ai_output(self):
         self.assertEqual(EXAMPLE["analysis"]["method"], "manual-test-fixture-not-ai")
         self.assertEqual(EXAMPLE["analysis"]["confidence"], 0.0)
