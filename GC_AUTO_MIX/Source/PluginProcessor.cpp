@@ -161,6 +161,53 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
         return false;
     }
 
+    // Validate optional analysis metadata using the same basic contract as the Python validator.
+    if (root->hasProperty("analysis"))
+    {
+        const auto analysisValue = root->getProperty("analysis");
+        const auto* analysis = analysisValue.getDynamicObject();
+        if (analysis == nullptr)
+        {
+            error = "Invalid JSON: analysis must be an object when present.";
+            return false;
+        }
+
+        if (analysis->hasProperty("method") && !analysis->getProperty("method").isString())
+        {
+            error = "Invalid analysis.method: expected a string.";
+            return false;
+        }
+
+        if (analysis->hasProperty("sample_rate"))
+        {
+            const auto rate = analysis->getProperty("sample_rate");
+            if ((!rate.isInt() && !rate.isInt64())
+                || static_cast<juce::int64>(rate) < 16000)
+            {
+                error = "Invalid analysis.sample_rate: expected an integer >= 16000.";
+                return false;
+            }
+        }
+
+        if (analysis->hasProperty("confidence"))
+        {
+            const auto confidence = analysis->getProperty("confidence");
+            if (confidence.isBool()
+                || (!confidence.isDouble() && !confidence.isInt() && !confidence.isInt64()))
+            {
+                error = "Invalid analysis.confidence: expected a number from 0 to 1.";
+                return false;
+            }
+
+            const double confidenceValue = static_cast<double>(confidence);
+            if (!std::isfinite(confidenceValue) || confidenceValue < 0.0 || confidenceValue > 1.0)
+            {
+                error = "Invalid analysis.confidence: expected a finite number from 0 to 1.";
+                return false;
+            }
+        }
+    }
+
     const auto values = root->getProperty("parameters");
     const auto* parameterObject = values.getDynamicObject();
     if (parameterObject == nullptr)
