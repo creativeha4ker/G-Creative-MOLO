@@ -19,12 +19,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout GCreativeAutoMixAudioProcess
     p.add(std::make_unique<F>("gate", "Noise Gate", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.15f));
     p.add(std::make_unique<F>("deess", "De-Esser", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.35f));
     p.add(std::make_unique<F>("output", "Output", juce::NormalisableRange<float>(-12.0f, 6.0f, 0.1f), 0.0f));
+    p.add(std::make_unique<F>("eq_low", "EQ Low", juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f), 0.0f));
+    p.add(std::make_unique<F>("eq_mid", "EQ Mid", juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f), 0.0f));
+    p.add(std::make_unique<F>("eq_high", "EQ High", juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f), 0.0f));
     return p;
 }
 
-void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int)
+void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     sr = sampleRate;
+    const juce::dsp::ProcessSpec spec { sampleRate, static_cast<juce::uint32>(juce::jmax(1, samplesPerBlock)), 2 };
+    for (auto* filter : { &eqLow[0], &eqLow[1], &eqMid[0], &eqMid[1], &eqHigh[0], &eqHigh[1] })
+    {
+        filter->prepare(spec);
+        filter->reset();
+    }
     hpInput.fill(0.0f); hpOutput.fill(0.0f); essLowpass.fill(0.0f); levelEnvelope.fill(0.0f);
     deEssEnvelope.fill(0.0f); compressorEnvelope.fill(0.0f); autoGain = 1.0f; limiterGain = 1.0f;
 }
@@ -47,7 +56,44 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
     const float gate = parameters.getRawParameterValue("gate")->load();
     const float deEss = parameters.getRawParameterValue("deess")->load();
     const float outGain = juce::Decibels::decibelsToGain(parameters.getRawParameterValue("output")->load());
-    if (!enabled) { b.applyGain(outGain); return; }
+    const float lowDb = parameters.getRawParameterValue("eq_low")->load();
+    const float midDb = parameters.getRawParameterValue("eq_mid")->load();
+    const float highDb = parameters.getRawParameterValue("eq_high")->load();
+    const auto lowCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sr, 120.0f, 0.707f, juce::Decibels::decibelsToGain(lowDb));
+    const auto midCoeffs = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sr, 1200.0f, 0.8f, juce::Decibels::decibelsToGain(midDb));
+    const auto highCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sr, 8000.0f, 0.707f, juce::Decibels::decibelsToGain(highDb));
+    for (int c = 0; c < channels; ++c)
+    {
+        const auto k = static_cast<size_t>(c);
+        eqLow[k].coefficients = lowCoeffs;
+        eqMid[k].coefficients = midCoeffs;
+        eqHigh[k].coefficients = highCoeffs;
+    }
+
+    // AUTO MIX off bypasses dynamics, but the manual EQ, output trim and safety limiter remain active.
+    if (!enabled)
+    {
+        constexpr float ceiling = 0.89125094f;
+        const float limiterRelease = std::exp(-1.0f / (0.05f * static_cast<float>(sr)));
+        for (int i = 0; i < n; ++i)
+        {
+            float peak = 0.0f;
+            for (int c = 0; c < channels; ++c)
+            {
+                const auto k = static_cast<size_t>(c);
+                float x = b.getSample(c, i) * outGain;
+                x = eqHigh[k].processSample(eqMid[k].processSample(eqLow[k].processSample(x)));
+                b.setSample(c, i, x);
+                peak = juce::jmax(peak, std::abs(x));
+            }
+            const float wantedLimiterGain = peak > ceiling ? ceiling / peak : 1.0f;
+            if (wantedLimiterGain < limiterGain) limiterGain = wantedLimiterGain;
+            else limiterGain = limiterRelease * limiterGain + (1.0f - limiterRelease) * wantedLimiterGain;
+            for (int c = 0; c < channels; ++c)
+                b.setSample(c, i, b.getSample(c, i) * limiterGain);
+        }
+        return;
+    }
 
     double sumSq = 0.0;
     for (int c = 0; c < channels; ++c)
@@ -112,7 +158,9 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
             }
             const float processed = compressed * autoGain * gateGain * outGain;
             const float dry = b.getSample(c, i);
-            b.setSample(c, i, dry * (1.0f - amount) + processed * amount);
+            float mixed = dry * (1.0f - amount) + processed * amount;
+            mixed = eqHigh[k].processSample(eqMid[k].processSample(eqLow[k].processSample(mixed)));
+            b.setSample(c, i, mixed);
         }
 
         // Linked stereo sample-peak safety limiter at -1 dBFS. The gain reduction
