@@ -100,6 +100,21 @@ Static checks for the local port are included in `tests/test_diffvox_cpu_port.py
 py -m unittest discover -s tests -v
 ```
 
+## Validate a match JSON before loading it
+
+The standard-library validator checks the exact version-1 engine identifier, numeric
+schema version, supported parameter keys, finite numeric values, and each control's
+allowed range. It does not create AI output or change the JSON file.
+
+Run from this directory:
+
+```bat
+py validate_match_json.py "C:\\Audio\\my-match.json"
+```
+
+Exit code is 0 for a valid file and 2 for an invalid file. The validator is also
+covered by the standard-library unit tests below.
+
 ## VST3 match-JSON import bridge
 
 The JUCE plugin now has a **Load Match JSON** control. It accepts only schema version 1
