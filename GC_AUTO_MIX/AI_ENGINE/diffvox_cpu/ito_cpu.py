@@ -205,9 +205,17 @@ def main():
         "--device", type=str, choices=["cpu", "cuda"], default="cpu",
         help="Inference device. CPU is the default; CUDA requires a compatible NVIDIA build."
     )
+    parser.add_argument(
+        "--cpu-threads", type=int, default=2,
+        help="PyTorch CPU worker threads (default: 2; useful on low-core PCs)."
+    )
 
     args = parser.parse_args()
+    if args.cpu_threads < 1:
+        parser.error("--cpu-threads must be at least 1")
     device = torch.device(args.device)
+    if device.type == "cpu":
+        torch.set_num_threads(args.cpu_threads)
     if device.type == "cuda" and not torch.cuda.is_available():
         parser.error("--device cuda was requested, but CUDA is not available")
 
