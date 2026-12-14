@@ -68,7 +68,7 @@ class MatchJsonContractTests(unittest.TestCase):
     def test_file_loader_rejects_invalid_utf8(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invalid-encoding.json"
-            path.write_bytes(b"\\xff\\xfe")
+            path.write_bytes(bytes([0xFF, 0xFE]))
             with self.assertRaises(MatchJsonValidationError):
                 load_document(path)
 
