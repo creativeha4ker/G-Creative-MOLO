@@ -1,9 +1,15 @@
 """Standard-library checks for the versioned VST3 JSON import contract."""
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
-from validate_match_json import MatchJsonValidationError, validate_document
+from validate_match_json import (
+    MAX_MATCH_FILE_BYTES,
+    MatchJsonValidationError,
+    load_document,
+    validate_document,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "reference-match-v1.schema.json").read_text(encoding="utf-8"))
@@ -43,9 +49,28 @@ class MatchJsonContractTests(unittest.TestCase):
             self.assertEqual(schema_params[key]["minimum"], minimum)
             self.assertEqual(schema_params[key]["maximum"], maximum)
 
-
     def test_validator_accepts_manual_fixture(self):
         self.assertIs(validate_document(EXAMPLE), EXAMPLE)
+
+    def test_file_loader_accepts_valid_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "match.json"
+            path.write_text(json.dumps(EXAMPLE), encoding="utf-8")
+            self.assertEqual(load_document(path), EXAMPLE)
+
+    def test_file_loader_rejects_empty_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.json"
+            path.write_bytes(b"")
+            with self.assertRaises(MatchJsonValidationError):
+                load_document(path)
+
+    def test_file_loader_rejects_file_over_one_mib_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "large.json"
+            path.write_bytes(b" " * (MAX_MATCH_FILE_BYTES + 1))
+            with self.assertRaises(MatchJsonValidationError):
+                load_document(path)
 
     def test_validator_rejects_string_version(self):
         document = dict(EXAMPLE, schema_version="1")
