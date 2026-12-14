@@ -20,3 +20,11 @@ This is a real-time single-track vocal processing effect. It does not automatica
 
 ## Build
 Windows x64 with CMake and Visual Studio 2022; JUCE 8.0.6 is fetched by CMake. Build target: GCreativeAutoMix_VST3.
+
+## Included starter presets
+The `Presets/` folder contains three conservative version-1 match JSON starting points:
+- `Gospel_Vocal_v1.json` — general lead-gospel vocal starting point
+- `Hausa_Afro_Vocal_v1.json` — lead vocal starting point for Hausa Afro arrangements
+- `Choir_Vocal_v1.json` — gentler starting point for choir sections
+
+To use one, open the VST3 in FL Studio and click **LOAD MATCH JSON**, then select the preset file. These presets set the six version-1 dynamics/level controls only; they do not set the three EQ bands. They are starting points, not automatic genre detection or guaranteed mix settings. Adjust by listening to the actual recording and check the output level.
