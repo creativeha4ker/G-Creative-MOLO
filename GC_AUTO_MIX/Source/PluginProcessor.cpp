@@ -122,9 +122,10 @@ bool GCreativeAutoMixAudioProcessor::loadMatchJson(const juce::File& file, juce:
         return false;
     }
 
-    if (root->getProperty("schema_version").toString() != "1")
+    const auto schemaVersion = root->getProperty("schema_version");
+    if (!schemaVersion.isInt() || static_cast<int>(schemaVersion) != 1)
     {
-        error = "Unsupported match JSON schema_version. Expected version 1.";
+        error = "Unsupported match JSON schema_version. Expected numeric version 1.";
         return false;
     }
 
