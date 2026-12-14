@@ -104,7 +104,8 @@ py -m unittest discover -s tests -v
 
 The standard-library validator checks the exact version-1 engine identifier, numeric
 schema version, supported parameter keys, finite numeric values, and each control's
-allowed range. It does not create AI output or change the JSON file.
+allowed range. It rejects empty files and files larger than 1 MiB before parsing, matching
+the VST3 importer's file-size limit. It does not create AI output or change the JSON file.
 
 Run from this directory:
 
