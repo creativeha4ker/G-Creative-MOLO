@@ -59,7 +59,7 @@ After a DiffVox ITO run has created one or more `pred_param.pth` files, inspect 
 py inspect_diffvox_result.py "C:\\DiffVox\\output" --eval-info "C:\\DiffVox\\eval_analysis\\info.json" --output "diffvox-inspection.json"
 ```
 
-The report includes tensor shape, element count, dtype, finite-value checks, original model parameter names/shapes, and the stored alignment shift. It deliberately marks `plugin_mapping_status` as `not_calibrated`. This tool does not infer the six plugin controls and does not generate a loadable match JSON.
+Run it inside the DiffVox Python environment with PyTorch and PyYAML installed. The report includes tensor shape, element count, dtype, finite-value checks, original model parameter names/shapes, and the stored alignment shift. It deliberately marks `plugin_mapping_status` as `not_calibrated`. This tool does not infer the six plugin controls and does not generate a loadable match JSON.
 
 ## Integration blocker: DiffVox output is not the plugin JSON
 
