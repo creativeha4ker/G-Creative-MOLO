@@ -26,7 +26,7 @@ void GCreativeAutoMixAudioProcessor::prepareToPlay(double sampleRate, int)
 {
     sr = sampleRate;
     hpInput.fill(0.0f); hpOutput.fill(0.0f); essLowpass.fill(0.0f); levelEnvelope.fill(0.0f);
-    deEssEnvelope.fill(0.0f); autoGain = 1.0f;
+    deEssEnvelope.fill(0.0f); compressorEnvelope.fill(0.0f); autoGain = 1.0f;
 }
 
 bool GCreativeAutoMixAudioProcessor::isBusesLayoutSupported(const BusesLayout& l) const
@@ -62,6 +62,8 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
     const float essLowpassAlpha = std::exp(-2.0f * juce::MathConstants<float>::pi * 5500.0f / static_cast<float>(sr));
     const float envA = std::exp(-1.0f / (0.012f * static_cast<float>(sr)));
     const float releaseA = std::exp(-1.0f / (0.11f * static_cast<float>(sr)));
+    const float compAttackA = std::exp(-1.0f / (0.008f * static_cast<float>(sr)));
+    const float compReleaseA = std::exp(-1.0f / (0.10f * static_cast<float>(sr)));
     const float essAttackA = std::exp(-1.0f / (0.003f * static_cast<float>(sr)));
     const float essReleaseA = std::exp(-1.0f / (0.075f * static_cast<float>(sr)));
     const float gateFloor = juce::Decibels::decibelsToGain(-55.0f + gate * 25.0f);
@@ -99,9 +101,12 @@ void GCreativeAutoMixAudioProcessor::processBlock(juce::AudioBuffer<float>& b, j
 
             float compressed = x;
             const float effective = std::abs(compressed * autoGain);
-            if (effective > threshold)
+            const float compCoeff = effective > compressorEnvelope[k] ? compAttackA : compReleaseA;
+            compressorEnvelope[k] = compCoeff * compressorEnvelope[k]
+                                  + (1.0f - compCoeff) * effective;
+            if (compressorEnvelope[k] > threshold)
             {
-                const float overDb = juce::Decibels::gainToDecibels(effective / threshold);
+                const float overDb = juce::Decibels::gainToDecibels(compressorEnvelope[k] / threshold);
                 const float reductionDb = overDb * (1.0f - 1.0f / ratio);
                 compressed *= juce::Decibels::decibelsToGain(-reductionDb * compAmount);
             }
