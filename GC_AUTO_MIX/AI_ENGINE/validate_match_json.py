@@ -82,17 +82,14 @@ def validate_document(document: Any) -> dict[str, Any]:
 
 
 def load_document(path: Path) -> dict[str, Any]:
-    """Read and validate a bounded match file before parsing its JSON."""
-    try:
-        size = path.stat().st_size
-    except OSError:
-        raise
-    if size <= 0 or size > MAX_MATCH_FILE_BYTES:
+    """Read at most the allowed number of bytes before parsing match JSON."""
+    with path.open("rb") as handle:
+        raw = handle.read(MAX_MATCH_FILE_BYTES + 1)
+    if not raw or len(raw) > MAX_MATCH_FILE_BYTES:
         raise MatchJsonValidationError(
             f"Match JSON file must be between 1 byte and {MAX_MATCH_FILE_BYTES} bytes."
         )
-    with path.open("r", encoding="utf-8") as handle:
-        document = json.load(handle)
+    document = json.loads(raw.decode("utf-8"))
     return validate_document(document)
 
 
@@ -104,7 +101,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         load_document(args.match_json)
-    except (OSError, json.JSONDecodeError, MatchJsonValidationError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, MatchJsonValidationError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 2
     print(f"VALID: {args.match_json} matches G-Creative reference-match schema v1.")
