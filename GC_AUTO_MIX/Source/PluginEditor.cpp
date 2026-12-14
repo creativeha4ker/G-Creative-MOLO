@@ -59,7 +59,7 @@ void GCreativeAutoMixAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawFittedText("G-CREATIVE AUTO MIX", 12, 10, getWidth()-24, 34, juce::Justification::centred, 1);
     g.setColour(juce::Colours::white.withAlpha(0.7f));
     g.setFont(12.0f);
-    g.drawFittedText("VOCAL LEVEL • COMPRESSION • GATE • DE-ESS", 12, 44, getWidth()-24, 20, juce::Justification::centred, 1);
+    g.drawFittedText("VOCAL LEVEL • COMPRESSION • GATE • DE-ESS • 3-BAND EQ", 12, 44, getWidth()-24, 20, juce::Justification::centred, 1);
 }
 
 void GCreativeAutoMixAudioProcessorEditor::resized()
