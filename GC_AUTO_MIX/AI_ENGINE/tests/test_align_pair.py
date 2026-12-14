@@ -1,0 +1,64 @@
+"""Synthetic regression tests for the CPU WAV alignment utility."""
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import soundfile as sf
+
+HERE = Path(__file__).resolve().parent
+ENGINE = HERE.parent
+sys.path.insert(0, str(ENGINE))
+
+import align_pair  # noqa: E402
+
+
+class AlignmentTests(unittest.TestCase):
+    def test_positive_lag_means_reference_starts_later(self):
+        rng = np.random.default_rng(2026)
+        dry = rng.normal(size=300)
+        wet = np.concatenate([np.zeros(18), dry[:-18]])
+        lag, score = align_pair.estimate_lag(dry, wet, max_lag_seconds=1.0)
+        self.assertEqual(lag, 18)
+        self.assertGreater(score, 0.99)
+
+    def test_cli_writes_common_44100_hz_pair(self):
+        sr = 44100
+        seconds = 5.0
+        t = np.arange(int(sr * seconds), dtype=np.float32) / sr
+        # Modulated carrier gives the RMS envelope a repeatable alignment signature.
+        mod = 0.15 + 0.75 * (0.5 + 0.5 * np.sin(2 * np.pi * 1.7 * t)) ** 2
+        dry = (mod * (0.5 * np.sin(2 * np.pi * 220 * t))).astype(np.float32)
+        delay = int(0.4 * sr)
+        wet = np.concatenate([np.zeros(delay, dtype=np.float32), dry])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dry_path, wet_path = root / "dry.wav", root / "wet.wav"
+            sf.write(dry_path, dry, sr)
+            sf.write(wet_path, wet, sr)
+            output = root / "aligned"
+            argv = [
+                "align_pair.py", str(dry_path), str(wet_path),
+                "--output-dir", str(output), "--max-lag-seconds", "1.0",
+            ]
+            with patch.object(sys, "argv", argv):
+                result = align_pair.main()
+            self.assertEqual(result, 0)
+            dry_out = output / "dry_aligned_44100.wav"
+            wet_out = output / "reference_aligned_44100.wav"
+            self.assertTrue(dry_out.is_file())
+            self.assertTrue(wet_out.is_file())
+            a, sr_a = sf.read(dry_out)
+            b, sr_b = sf.read(wet_out)
+            self.assertEqual(sr_a, 44100)
+            self.assertEqual(sr_b, 44100)
+            self.assertEqual(len(a), len(b))
+            self.assertGreater(len(a), sr * 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
