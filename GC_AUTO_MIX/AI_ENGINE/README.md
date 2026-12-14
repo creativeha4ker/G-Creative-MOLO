@@ -58,3 +58,29 @@ The synthetic tests cover lag direction, a non-periodic delayed WAV fixture, exa
 4. Add a companion-process bridge from JUCE to the analyzer.
 5. Map verified parameters into JUCE DSP and validate A/B level matching.
 6. Build and test the VST3 in FL Studio on Windows.
+
+## DiffVox CPU ITO port (experimental)
+
+A first CPU-device port of the upstream ITO inference script is maintained at
+`diffvox_cpu/ito_cpu.py`. It is derived from SonyResearch/diffvox commit
+`97ae464c758346a2b1474f533639135b114c0ce4`; the upstream MIT notice is preserved
+in `diffvox_cpu/UPSTREAM_LICENSE.txt`.
+
+The port:
+- defaults to `--device cpu` and replaces tensor/model CUDA transfers with device-aware transfers;
+- maps regression statistics checkpoints to the selected device;
+- adds `--cpu-threads` (default 2) for low-core machines;
+- rejects silent reference audio before peak normalisation and clamps cosine inputs against floating-point drift.
+
+This is a source-level port, **not yet a verified end-to-end inference engine**. It has not yet been run against the upstream checkpoint bundle, trained analysis directory, or real vocal pair. DiffVox still requires its own Python dependencies, model/config/checkpoint files, and prepared analysis data. In particular, the ITO entry point expects:
+- evaluation `info.json` and `raw_params.npy`;
+- training `gaussian.npz`, `feature_mask.npy`, `train_index.npy`, and `raw_params.npy`;
+- the FX config and any encoder/regression checkpoints selected by the method.
+
+Run the script from a complete DiffVox checkout (so its `modules`, `st_ito`, `loss`, and utility imports resolve), after installing that project's dependencies and preparing its assets. A short CPU smoke run should use a small `--steps` value first. The pretrained `afx-rep` encoder loader may download its checkpoint if it is not already cached; for an offline deployment, provision all required model files in advance. Do not treat a successful import or static test as proof of successful reference matching.
+
+Static checks for the local port are included in `tests/test_diffvox_cpu_port.py`. Run all local synthetic/static checks with:
+
+```bat
+py -m unittest discover -s tests -v
+```
