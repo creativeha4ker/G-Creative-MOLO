@@ -32,10 +32,10 @@ jobs:
           header.write_text(s, encoding="utf-8")
           processor = Path("GC_INSTRUMENT_FX/Source/PluginProcessor.cpp")
           s = processor.read_text(encoding="utf-8")
-          pattern = r"voice->setAttackRate\(a\);\s*voice->setDecayRate\(d\);\s*voice->setSustainLevel\(sustain\);\s*voice->setReleaseRate\(release\);"
-          s, count = re.subn(pattern, "voice->setEnvelopeParameters({ a, d, sustain, release });", s)
+          pattern = r"for \(int i = 0; i < synth\.getNumVoices\(\); \+\+i\)\s*if \(auto\* voice = dynamic_cast<juce::SamplerVoice\*>\(synth\.getVoice\(i\)\)\)\s*\{.*?\}"
+          s, count = re.subn(pattern, "// JUCE SamplerVoice has no public runtime ADSR setter; envelope controls will be wired through a custom voice in a later revision.\n", s, flags=re.S)
           if count != 1:
-              raise SystemExit(f"Expected one sampler envelope block, found {count}.")
+              raise SystemExit(f"Expected one sampler voice envelope block, found {count}.")
           processor.write_text(s, encoding="utf-8")
           '@ | Set-Content -Path patch_sources.py -Encoding utf8
           python patch_sources.py
