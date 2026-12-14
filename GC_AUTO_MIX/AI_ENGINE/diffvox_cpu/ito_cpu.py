@@ -161,8 +161,8 @@ def find_closest_training_sample(
         preds = torch.func.functional_call(fx, cur_state_dict, raw_audio) * peak_scaler
         mid_embs_pred, side_embs_pred = mid_side_embeds_fn(preds)
 
-        mid_cos = torch.arccos(mid_embs_pred @ ref_mid_embs.T)
-        side_cos = torch.arccos(side_embs_pred @ ref_side_embs.T)
+        mid_cos = torch.arccos((mid_embs_pred @ ref_mid_embs.T).clamp(-1.0 + 1e-6, 1.0 - 1e-6))
+        side_cos = torch.arccos((side_embs_pred @ ref_side_embs.T).clamp(-1.0 + 1e-6, 1.0 - 1e-6))
 
         mid_std = mid_cos.square().mean().sqrt()
         side_std = side_cos.square().mean().sqrt()
@@ -348,7 +348,7 @@ def main():
             [128, 512, 2048],
             sample_rate=44100,
             perceptual_weighting=True,
-        ),
+        ).to(device),
         "mldr_lr": MLDRLoss(
             sr=44100,
             s_taus=[50, 100],
