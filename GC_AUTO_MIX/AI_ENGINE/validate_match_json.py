@@ -89,7 +89,11 @@ def load_document(path: Path) -> dict[str, Any]:
         raise MatchJsonValidationError(
             f"Match JSON file must be between 1 byte and {MAX_MATCH_FILE_BYTES} bytes."
         )
-    document = json.loads(raw.decode("utf-8"))
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise MatchJsonValidationError("Match JSON file must use UTF-8 encoding.") from exc
+    document = json.loads(text)
     return validate_document(document)
 
 
