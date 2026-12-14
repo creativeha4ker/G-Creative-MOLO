@@ -51,6 +51,16 @@ The synthetic tests cover lag direction, a non-periodic delayed WAV fixture, exa
 - There is no companion-process bridge from the plugin to the Python analyzer yet.
 - No Windows VST3 build or FL Studio session has been verified in this project status.
 
+## Inspecting a real DiffVox result (diagnostic only)
+
+After a DiffVox ITO run has created one or more `pred_param.pth` files, inspect the model-space tensor and its parameter layout without changing or mapping it:
+
+```bat
+py inspect_diffvox_result.py "C:\\DiffVox\\output" --eval-info "C:\\DiffVox\\eval_analysis\\info.json" --output "diffvox-inspection.json"
+```
+
+The report includes tensor shape, element count, dtype, finite-value checks, original model parameter names/shapes, and the stored alignment shift. It deliberately marks `plugin_mapping_status` as `not_calibrated`. This tool does not infer the six plugin controls and does not generate a loadable match JSON.
+
 ## Integration blocker: DiffVox output is not the plugin JSON
 
 The ITO entry point consumes prepared evaluation and training analysis directories. For each evaluation item it writes a PyTorch tensor named `pred_param.pth` plus `meta.yaml` and metrics. The tensor is a vector in the trained FX model's parameter space; it is **not** the six scalar controls exposed by this plugin.
